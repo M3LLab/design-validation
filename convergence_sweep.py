@@ -154,6 +154,30 @@ def main() -> None:
     canvas, (n_x, n_y), (H, W), cloak_bbox, _mC, _mrho = rv.build_canvas(
         params, cell_designs, cfg0, dp0)
 
+    # The reference is homogeneous and now lives on its own coarse mesh whose
+    # sizing does NOT depend on refinement_factor (rv.make_reference_cfg), so it
+    # is the SAME solve at every sweep point — build and factorise it once here
+    # instead of once per refinement.
+    ref_refinement = int(vc.get("ref_refinement", rv.REF_REFINEMENT))
+    # Must carry the validation config's surface/far-field overrides: those are what
+    # make_reference_cfg pins, and they decide the reference's wave resolution.
+    ref_mesh_update = {"builder": builder}
+    for k in ("refinement_factor_surface", "refinement_factor_outside"):
+        if vc.get(k) is not None:
+            ref_mesh_update[k] = float(vc[k])
+    cfg_ref = cfg0.model_copy(update={
+        "mesh": cfg0.mesh.model_copy(update=ref_mesh_update),
+        "output_dir": str(out_dir)})
+    geom0 = rv._create_geometry(cfg_ref, dp0)
+    t_ref = time.time()
+    ref_mesh, u_ref = rv.solve_reference_coarse(
+        cfg_ref, dp0, geom0, solver_opts, ref_refinement)
+    x_eval = rv.reference_eval_x(
+        geom0, dp0, int(vc.get("ref_eval_points", rv.REF_EVAL_POINTS)))
+    print(f"=== reference solved ONCE on a coarse mesh: {len(ref_mesh.points)} nodes "
+          f"@ refinement={ref_refinement}, {time.time()-t_ref:.0f}s, "
+          f"{len(x_eval)} fixed eval points ===", flush=True)
+
     # Append, so an uncatchable kernel OOM-kill still leaves every completed row.
     # A CSV written by an older column layout is rotated aside rather than
     # silently appended to with mismatched columns.
@@ -196,17 +220,17 @@ def main() -> None:
                   f"h_cloak={h_med:.2e} e/px={e_px:.2f}"
                   f"{'  <-- BELOW 1 e/px: microstructure NOT resolved' if e_px < 1 else ''}"
                   f" ... solving", flush=True)
-            ref_cfg = cfg.model_copy(update={"is_reference": True})
-            ref_problem = rv.build_problem(full_mesh, ref_cfg, dp, geometry)
-            u_ref = np.asarray(rv.jax_fem_solver(ref_problem, solver_options=solver_opts)[0])
+            # full_mesh is only the scaffold the solid submesh is cut from — the
+            # reference was already solved once, off a coarse mesh, before the loop.
+            del full_mesh
             if mesh_voids == "remove":
                 problem = rv.build_solid_problem(cloak_mesh, cfg, dp, geometry)
             else:
                 problem = rv.build_pixel_problem(
                     cloak_mesh, cfg, dp, geometry, canvas, cloak_bbox, void_ratio)
             u = np.asarray(rv.jax_fem_solver(problem, solver_options=solver_opts)[0])
-            cs, rs = rv._surface_indices(cloak_mesh, geometry, dp, kept, cfg.loss)
-            ratio = float(rv.transmitted_displacement_ratio(u, u_ref, cs, rs))
+            ratio = float(rv.transmitted_displacement_ratio_fixed(
+                u, u_ref, cloak_mesh, ref_mesh, x_eval, dp.y_top))
             p95 = np.percentile(np.linalg.norm(u[:, :2], axis=1), 95)
             spike = float(np.abs(u[:, :2]).max()) / max(p95, 1e-30)
             wall, rss = time.time() - t0, _peak_rss_gb()

@@ -14,25 +14,45 @@
 #   * The memory guidance here is MEASURED on the solid mesh (~32.3 KB per
 #     full-mesh node, MUMPS/PETSc), not guessed.
 #
-# ── MEMORY: the REFERENCE solve is the wall, not the cloak solve ─────────────
-#   run_validation / convergence_sweep solve the defect-free REFERENCE on the
-#   FULL (non-holey) mesh first, then the cloak on the solid mesh. Peak RAM is set
-#   by the reference solve EVERY time (measured PEAK_ref == PEAK_total at rf=30 and
-#   rf=44). Cutting the pores out shrinks the *cloak* solve (~45% fewer DOF) but
-#   NOT the peak. So size the machine for the FULL mesh:
+# ── MEMORY: the CLOAK solve is now the wall ──────────────────────────────────
+#   The coarse-reference optimisation IS implemented now (run_validation.
+#   make_reference_cfg): the defect-free REFERENCE is homogeneous, so it is solved
+#   on its own mesh with the cloak annulus dropped to refinement 10, while the
+#   free-surface and far-field sizing stay pinned to the cloak mesh's values —
+#   the reference wave is resolved identically, it just stops paying for
+#   microstructure it does not have. Set `ref_refinement:` in the config to change
+#   it. convergence_sweep.py solves the reference ONCE for the whole sweep, since
+#   its mesh no longer depends on refinement_factor.
 #
-#     rf   e/px | solid DOF | full DOF (ref) | est. peak RAM (~32 KB/node)
-#     130  3.0  |   24.2M   |     44.2M      |   ~360 GB     <-- START (3 e/px)
-#     140  3.2  |   27.8M   |     51.0M      |   ~410 GB
-#     150  3.5  |   31.7M   |     58.3M      |   ~470 GB
-#     174  4.0  |   42.2M   |     78.0M      |   ~630 GB
-#   (Linear extrapolation from the measured rf=30 -> 29.7 GB and rf=44 -> 51.9 GB
-#   anchors; add ~10-20% for factor fill-in growth at these sizes. The CSV's `dof`
-#   column is the SOLID DOF — RAM tracks the ~1.8x larger reference full-mesh DOF.)
+#   So peak RAM is now set by the SOLID cloak solve, and the full mesh is only a
+#   scaffold the submesh is cut from:
 #
-#   A coarse-reference optimisation (solve the homogeneous reference OFF the fine
-#   cloak mesh) would move the wall down to the solid solve (~195 GB @ 3 e/px).
-#   It is NOT implemented yet — until then, provision for the full-mesh column.
+#     rf   e/px | solid DOF | est. peak RAM
+#     120  2.8  |   21.1M   |   ~185 GB     <-- START
+#     130  3.0  |   24.6M   |   ~218 GB
+#     150  3.5  |   32.3M   |   ~293 GB
+#     174  4.0  |   43.0M   |   ~399 GB
+#
+#   Basis: MUMPS in-core = 1.35 x 8 bytes x factor_entries, with
+#   factor_entries/N = -2282 + 304.5*ln(N) (fitted to INFOG(29) over rf=5..30,
+#   <0.3% error), plus a measured 10.1 KB/node for the jax-fem/scipy/PETSc side.
+#   CAVEAT: that fill law is fitted to the FULL mesh. The solid mesh measured
+#   25-45% LESS fill per node at rf<=30, because unresolved pores fragment the
+#   connectivity — but that trend must reverse once the microstructure is
+#   actually resolved (rf >= 44, 1 e/px), so the table above is the conservative
+#   full-mesh-law bound. Treat it as an upper estimate, not a measurement.
+#
+#   Halve these again with out-of-core MUMPS if you are RAM-bound and have fast
+#   scratch disk (measured -23% at rf=20, -37% at rf=30):
+#     PETSC_OPTIONS="-mat_mumps_icntl_22 1" ./sweep_to_oom_solid.sh
+#
+#   HARD LIMIT: this PETSc is built with 32-bit indices (max 2.147e9). nnz(A) is
+#   ~45.9 per DOF, and only the SOLID mesh is assembled into PETSc now, so the
+#   ceiling is rf ~= 195 (the full mesh is never factorised, so its own larger nnz
+#   no longer matters). Past that you need petsc/petsc4py built
+#   --with-64-bit-indices; scipy promotes indptr to int64 and get_A()'s
+#   .astype(PETSc.IntType) then silently WRAPS rather than raising. The loop below
+#   prints a warning when the prediction crosses the limit.
 #
 # ── READING THE SWEEP ───────────────────────────────────────────────────────
 #   * e_per_px: at/above 3.0 the microstructure is well resolved; below 1.0 the
@@ -44,7 +64,7 @@
 #
 # Usage
 #   MEM_CAP=950G ./sweep_to_oom_solid.sh                 # ~1 TB box, cap ~90% RAM
-#   START=130 STEP=10 MEM_CAP=480G ./sweep_to_oom_solid.sh
+#   START=120 STEP=5 MEM_CAP=480G ./sweep_to_oom_solid.sh   # (these are the defaults)
 #   PYTHON=/home/m3l/miniconda3/envs/jax-fem-env/bin/python ./sweep_to_oom_solid.sh
 #   CONFIG=configs/validate_diffusion_f2_uniform.yaml ./sweep_to_oom_solid.sh
 #
@@ -56,8 +76,8 @@ set -u
 cd "$(dirname "$0")" || exit 1
 
 CONFIG=${CONFIG:-configs/validate_diffusion_f2_cloak.yaml}
-START=${START:-130}        # 3 e/px on the uniform_cloak builder (rf/43.4)
-STEP=${STEP:-10}
+START=${START:-120}        # 2.8 e/px on the uniform_cloak builder (rf/43.4)
+STEP=${STEP:-5}
 MAX=${MAX:-2000}
 MEM_CAP=${MEM_CAP:-}       # e.g. 950G. Empty = no cap (rely on the kernel OOM-killer).
 FRESH=${FRESH:-0}          # 1 = start a new convergence.csv; 0 = append (safe to resume)
@@ -82,11 +102,17 @@ echo "=== csv=$CSV   (appended after every point; survives an OOM-kill)"
 FIRST=1
 for (( r=START; r<=MAX; r+=STEP )); do
     # Predicted sizes from the measured fit, so you can see the OOM coming.
-    read -r epx pf ps pg < <(awk -v r="$r" 'BEGIN{
-        fn=399200+630.5*r*r; sn=361100+336.7*r*r;
-        printf "%.1f %.2f %.2f %.0f", r/43.4, fn/1e6, sn/1e6, fn*32.3e-6 }')
+    # Predicted sizes from the re-measured fit (see the MEMORY block above). Peak
+    # now tracks the SOLID mesh, since the reference runs off a coarse mesh.
+    read -r epx pf ps pg pn < <(awk -v r="$r" 'BEGIN{
+        fn=352265+641.6*r*r; sn=330266+344.0*r*r;
+        ent=(-2282+304.5*log(sn))*sn;
+        pg=1.35*8*ent/1073741824 + 10.1*sn/1048576 + 0.5*fn/1048576;
+        printf "%.1f %.2f %.2f %.0f %.2f", r/43.4, fn/1e6, sn/1e6, pg, 4*sn*45.9/1e9 }')
     echo "################ refinement=$r  (~$epx e/px)  $(date '+%F %T') ################"
-    echo "     predicted: full(ref)=${pf}M nodes  solid=${ps}M nodes  est.peak~${pg} GB"
+    echo "     predicted: full(scaffold)=${pf}M nodes  solid=${ps}M nodes  est.peak~${pg} GB"
+    awk -v n="$pn" 'BEGIN{ if (n > 2.147) printf \
+        "     !! nnz(A)~%.2fe9 EXCEEDS the 32-bit PETSc index limit (2.147e9) -- needs a 64-bit-index build\n", n }'
 
     # --fresh only when explicitly asked, and only on the first point. Resuming a
     # sweep after an OOM (START=<next value>) must NOT wipe the rows already won.

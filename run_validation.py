@@ -54,6 +54,7 @@ from rayleigh_cloak.loss import (
     find_embedded_eval_node_indices,
     make_fixed_surface_eval_points,
     transmitted_displacement_ratio,
+    transmitted_displacement_ratio_fixed,
 )
 from rayleigh_cloak.materials import C_iso
 from rayleigh_cloak.mesh import extract_submesh, extract_solid_submesh
@@ -109,8 +110,14 @@ def _make_solver_opts(vc):
             PETSc.Options().setValue("mat_mumps_icntl_4", "2")   # MUMPS progress
         except Exception:
             pass
-        return {"petsc_solver": {"ksp_type": "preonly", "pc_type": "lu"}}
-    return {"umfpack_solver": {}}
+        opts = {"petsc_solver": {"ksp_type": "preonly", "pc_type": "lu"}}
+    else:
+        opts = {"umfpack_solver": {}}
+    # Frequency-domain elastodynamics with state-independent material: r(u) is
+    # affine, so Newton is exact in one step. Lets the vendored jax_fem solver
+    # skip the post-update re-assembly it would otherwise throw away.
+    opts["linear"] = True
+    return opts
 
 
 def start_logging(out_dir, name="run.log"):
@@ -289,6 +296,90 @@ def build_pixel_problem(mesh, cfg, dp, geometry, canvas, cloak_bbox, void_ratio)
                location_fns=[_make_top_surface(dp)])
 
 
+# ── coarse reference mesh ───────────────────────────────────────────
+#
+# The defect-free REFERENCE solve, not the cloak solve, sets peak RAM for the
+# whole validation: it runs on the FULL (non-holey) mesh, ~1.8x the DOF of the
+# solid cloak mesh. But the reference medium is HOMOGENEOUS — it contains no
+# microstructure — so refining the cloak annulus down to the micro-pixel buys
+# its solution nothing. All the reference has to resolve is the Rayleigh wave,
+# and that is set by refinement_factor_surface / refinement_factor_outside, NOT
+# by refinement_factor (which the uniform_cloak builder spends inside the
+# annulus only).
+#
+# So the reference gets its own mesh with the annulus refinement dropped to
+# REF_REFINEMENT, while the surface and far-field sizing are pinned to exactly
+# what the cloak mesh uses. The reference mesh is therefore identical to the
+# cloak's full mesh everywhere the wave actually lives, and coarser only inside
+# the annulus. At REF_REFINEMENT=10, h_in = 0.05766/10 = 5.8e-3 — still FINER
+# than the surface band's h_surf = 0.05766/6 = 9.6e-3, so the background field
+# Min(cloak, surface) is unchanged in the band.
+#
+# Consequences:
+#   * peak RAM is no longer set by the reference solve, and
+#   * the reference mesh no longer depends on refinement_factor at all, so a
+#     convergence sweep solves it ONCE and reuses it for every point.
+#
+# Because the reference now lives on a different mesh from the cloak, u_ratio
+# must come from the mesh-independent fixed-x metric; the node-index metric
+# needed kept_nodes to map cloak-mesh nodes onto full-mesh nodes.
+REF_REFINEMENT = 10
+REF_EVAL_POINTS = 400
+
+
+def make_reference_cfg(cfg, ref_refinement=REF_REFINEMENT):
+    """``cfg`` for the reference solve: annulus coarsened, wave sizing pinned.
+
+    ``refinement_factor_cloak`` and ``refinement_factor_surface`` BOTH fall back
+    to ``refinement_factor`` when unset (see ``rayleigh_cloak.mesh._sizes``), so
+    lowering ``refinement_factor`` alone would silently coarsen the free-surface
+    band as well and change the reference wave. Pin them explicitly.
+    """
+    eff_cloak = cfg.mesh.refinement_factor_cloak
+    if eff_cloak is None:
+        eff_cloak = cfg.mesh.refinement_factor
+    eff_surf = cfg.mesh.refinement_factor_surface
+    if eff_surf is None:
+        eff_surf = eff_cloak
+    return cfg.model_copy(update={
+        "is_reference": True,
+        "mesh": cfg.mesh.model_copy(update={
+            "refinement_factor": int(ref_refinement),
+            "refinement_factor_cloak": float(ref_refinement),
+            "refinement_factor_surface": float(eff_surf),
+        }),
+    })
+
+
+def reference_eval_x(geometry, dp, n_points=REF_EVAL_POINTS):
+    """Fixed downstream surface x-positions for the mesh-independent u_ratio.
+
+    Reproduces the region the node-index metric used
+    (``get_top_surface_beyond_cloak_indices``): on the free surface, inside the
+    physical domain, outside the cloak footprint, downstream of the cloak centre.
+    """
+    xs = make_fixed_surface_eval_points(geometry, dp, int(n_points))
+    xs = np.asarray(xs)[np.asarray(xs) > geometry.x_c]
+    if xs.size == 0:
+        raise RuntimeError(
+            "no downstream free-surface evaluation points survived filtering — "
+            "check geometry.x_c / domain width")
+    return xs
+
+
+def solve_reference_coarse(cfg, dp, geometry, solver_opts, ref_refinement=REF_REFINEMENT):
+    """Build + solve the defect-free reference on its own coarse mesh.
+
+    Returns ``(ref_mesh, u_ref)``. Independent of ``cfg.mesh.refinement_factor``,
+    so a sweep can call this once.
+    """
+    ref_cfg = make_reference_cfg(cfg, ref_refinement)
+    ref_mesh = generate_mesh_full(ref_cfg, dp, geometry)
+    ref_problem = build_problem(ref_mesh, ref_cfg, dp, geometry)
+    u_ref = np.asarray(jax_fem_solver(ref_problem, solver_options=solver_opts)[0])
+    return ref_mesh, u_ref
+
+
 def _surface_indices(cloak_mesh, geometry, dp, kept_nodes, loss_cfg):
     if loss_cfg is not None and int(loss_cfg.n_eval_points) > 0:
         eval_xs = make_fixed_surface_eval_points(
@@ -422,10 +513,15 @@ def main():
     solver_opts = _make_solver_opts(vc)
     print(f"  solver: {solver_opts}")
 
-    # reference (defect-free) solve — same solver, NOT the config's native LU.
-    ref_cfg = cfg.model_copy(update={"is_reference": True})
-    ref_problem = build_problem(full_mesh, ref_cfg, dp, geometry)
-    u_ref = np.asarray(jax_fem_solver(ref_problem, solver_options=solver_opts)[0])
+    # reference (defect-free) solve — same solver, NOT the config's native LU, and
+    # on its own COARSE mesh (see make_reference_cfg: the reference is homogeneous,
+    # so annulus refinement is wasted on it and it was setting peak RAM).
+    ref_refinement = int(vc.get("ref_refinement", REF_REFINEMENT))
+    ref_mesh, u_ref = solve_reference_coarse(
+        cfg, dp, geometry, solver_opts, ref_refinement)
+    print(f"  reference mesh: {len(ref_mesh.points)} nodes @ refinement={ref_refinement} "
+          f"(vs {len(full_mesh.points)} on the full cloak mesh — "
+          f"{100*(1 - len(ref_mesh.points)/max(len(full_mesh.points),1)):.0f}% fewer)")
 
     # cloak solve (the memory/time bottleneck)
     if mesh_voids == "remove":
@@ -436,8 +532,11 @@ def main():
         problem = build_pixel_problem(cloak_mesh, cfg, dp, geometry, canvas, cloak_bbox, void_ratio)
     u_val = np.asarray(jax_fem_solver(problem, solver_options=solver_opts)[0])
 
-    cs_idx, rs_idx = _surface_indices(cloak_mesh, geometry, dp, kept_nodes, cfg.loss)
-    ratio = float(transmitted_displacement_ratio(u_val, u_ref, cs_idx, rs_idx))
+    # Mesh-independent u_ratio: the reference lives on its own mesh now, so |u| is
+    # interpolated from each mesh's own surface nodes onto shared fixed x-positions.
+    x_eval = reference_eval_x(geometry, dp, int(vc.get("ref_eval_points", REF_EVAL_POINTS)))
+    ratio = float(transmitted_displacement_ratio_fixed(
+        u_val, u_ref, cloak_mesh, ref_mesh, x_eval, dp.y_top))
     peak = np.percentile(np.linalg.norm(u_val[:, :2], axis=1), 95)
     umax = float(np.abs(u_val[:, :2]).max())
     print(f"\n================  VALIDATION RESULT  ================")
