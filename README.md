@@ -31,11 +31,25 @@ pyproject.toml  install.sh
 
 ## Install
 ```bash
-./install.sh                 # CPU, scipy direct solver (no MUMPS build)
-USE_MUMPS=1 ./install.sh     # also build a MUMPS-enabled PETSc (faster big solves)
+./install.sh                 # CPU + 64-bit MUMPS-enabled PETSc (default)
+USE_MUMPS=0 ./install.sh     # skip the PETSc build, scipy direct solver only
 ```
 Needs a C/Fortran compiler + MPI (PETSc builds from source):
-`sudo apt-get install build-essential gfortran libopenmpi-dev`.
+`sudo apt-get install build-essential gfortran libopenmpi-dev cmake flex bison`.
+
+PETSc is configured `--with-64-bit-indices` so `PetscInt` is `int64`. At high
+refinement the assembled matrix passes 2³¹ nonzeros, and `vendor/jax_fem/solver.py`
+casts the scipy CSR with `.astype(PETSc.IntType)` — on a stock 32-bit PETSc that
+downcast wraps silently and the solve returns garbage. `check_petsc64.py` verifies
+the build (index size + a real MUMPS factorization) and both `install.sh` and the
+Docker build fail if it comes out 32-bit.
+
+Docker (same 64-bit source build, pinned toolchain):
+```bash
+docker build -t cloak-val .
+docker run --rm cloak-val python check_petsc64.py
+docker run --rm cloak-val                       # docker_test.sh
+```
 
 ## Run
 Two design sets are bundled — **diffusion** (best-of-N generative) and **inverse**
@@ -113,9 +127,16 @@ solve (cloak mesh, 4.9M DOF). It fits comfortably in 62 GB; no large-RAM machine
 needed at this refinement. Node count grows ~linearly (not quadratically) in the
 refinement factor, because the gmsh size fields are distance-graded.
 
-MUMPS ships with the conda env (`petsc 3.25` + `mumps-mpi 5.8.2`); nothing to
-rebuild. With `solver: petsc`, MUMPS diagnostics (`ICNTL(4)=2`) print per-phase
-factorization timing/memory to the log while it runs.
+MUMPS is built by PETSc itself (`--download-mumps`), on both the `install.sh` and
+Docker paths — conda-forge is no longer used for PETSc because it publishes only
+32-bit-index builds. With `solver: petsc`, MUMPS diagnostics (`ICNTL(4)=2`) print
+per-phase factorization timing/memory to the log while it runs.
+
+64-bit indices raise the ceiling but do not remove it. `--download-mumps` builds
+MUMPS in *selective* 64-bit mode: the factor workspace is addressed with 64-bit
+integers, but the input matrix still passes through `PetscMUMPSIntCast`, which caps
+`n` and `nnz` at 2³¹−1. So the practical limit becomes the factorization's memory,
+not the index type.
 
 ## Validate a different design set
 Point `cell_designs` at any directory of `cell_XXX/canvas.npy` (+ optional

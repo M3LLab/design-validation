@@ -390,7 +390,9 @@ def get_A(problem):
 
     for ind, fe in enumerate(problem.fes):
         for i in range(len(fe.node_inds_list)):
-            row_inds = onp.array(fe.node_inds_list[i] * fe.vec + fe.vec_inds_list[i] + problem.offset[ind], dtype=onp.int32)
+            # PETSc.IntType, not a hardcoded int32: on a 64-bit-index PETSc build
+            # the rows array must match PetscInt (int64) or petsc4py has to recast it.
+            row_inds = onp.array(fe.node_inds_list[i] * fe.vec + fe.vec_inds_list[i] + problem.offset[ind], dtype=PETSc.IntType)
             A.zeroRows(row_inds)
 
     # Linear multipoint constraints

@@ -25,7 +25,9 @@ dependencies = [
 ]
 
 [tool.uv]
-# petsc4py from PyPI builds a serial PETSc without MUMPS. For the large
-# full-triangle solve, a MUMPS-enabled PETSc is strongly recommended — see
-# install.sh (USE_MUMPS=1) and the README.
+# Installing petsc/petsc4py from these declarations alone gives a serial, 32-bit-index
+# PETSc without MUMPS — the plain sdist build with no PETSC_CONFIGURE_OPTIONS set.
+# The large full-triangle solve needs the 64-bit MUMPS-enabled build instead; get it
+# from install.sh (the default path) or the Dockerfile, and verify with
+# check_petsc64.py. See the README.
 package = false
