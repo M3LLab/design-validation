@@ -91,6 +91,31 @@ if [ "$voids" != "remove" ]; then
     echo "!! or you are sweeping the old weak-material mesh."
 fi
 
+# ── verify the cloak ligaments are CEMENT, not the soil background ──
+# The cells are perforations of the cement solid phase; solving them in soil
+# makes the cloak ~7x too soft (softer than its own surroundings) and u_ratio
+# measures nothing. This is the check for that regression — see
+# rayleigh_cloak.config.MicroMaterialConfig.
+$PYTHON - "$CONFIG" <<'PY'
+import sys, pathlib, yaml
+sys.path.insert(0, "vendor")
+from rayleigh_cloak import load_config
+from rayleigh_cloak.config import DerivedParams
+vc = yaml.safe_load(open(sys.argv[1])) or {}
+cfg = load_config(str(pathlib.Path(".") / vc["fem_config"]))
+mm, dp = cfg.material_micro, DerivedParams.from_config(cfg)
+soil_C11 = dp.lam + 2 * dp.mu
+if not mm.enabled:
+    print("!! WARNING: material_micro.enabled=false — the cloak ligaments will be SOIL.")
+    print("!! That is the pre-fix model: ~7x too soft, u_ratio is meaningless.")
+else:
+    cem_C11 = mm.lam + 2 * mm.mu
+    print(f"=== cloak solid = cement  E={mm.E:.4g} Pa  nu={mm.nu}  rho={mm.rho:.4g}  "
+          f"(C11={cem_C11:.4g}, {cem_C11/soil_C11:.0f}x the background)")
+    print(f"=== background  = soil    E={2*dp.mu*(1+dp.nu):.4g} Pa  nu={dp.nu:.4g}  "
+          f"rho={dp.rho0:.4g}  (C11={soil_C11:.4g})")
+PY
+
 OUT_DIR=$($PYTHON -c "import yaml;print((yaml.safe_load(open('$CONFIG')) or {}).get('output_dir','output'))")
 CSV="$OUT_DIR/convergence.csv"
 mkdir -p "$OUT_DIR"

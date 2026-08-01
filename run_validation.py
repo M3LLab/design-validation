@@ -225,11 +225,13 @@ def build_canvas(params_npz, cell_designs, cfg, dp):
 
 class PixelMaterialProblem(RayleighCloakProblem):
     """RayleighCloakProblem with C(x), rho(x) read from a binary canvas inside
-    the cloak (solid cement vs void). Class attrs set by ``build_pixel_problem``."""
+    the cloak (solid CEMENT vs weak ersatz void); SOIL outside the annulus.
+    Class attrs set by ``build_pixel_problem``."""
 
     def custom_init(self):
         geo = self._geometry
-        C0, rho0 = self._C0, self._rho0
+        C0, rho0 = self._C0, self._rho0                                # soil
+        C_sol, rho_sol = type(self)._C_solid, type(self)._rho_solid    # cement
         canvas = type(self)._canvas_jnp
         x_min, x_max, y_min, y_max = type(self)._cloak_bbox
         H_pix, W_pix = canvas.shape
@@ -246,11 +248,43 @@ class PixelMaterialProblem(RayleighCloakProblem):
 
         def _C_pt(x):
             solid = _pixel_at(x) > 0.5
-            return jnp.where(geo.in_cloak(x), jnp.where(solid, C0, C_void), C0)
+            return jnp.where(geo.in_cloak(x), jnp.where(solid, C_sol, C_void), C0)
 
         def _rho_pt(x):
             solid = _pixel_at(x) > 0.5
-            return jnp.where(geo.in_cloak(x), jnp.where(solid, rho0, rho_void), rho0)
+            return jnp.where(geo.in_cloak(x), jnp.where(solid, rho_sol, rho_void), rho0)
+
+        xi_qp = jax.vmap(jax.vmap(xi_fn))(self.physical_quad_points)
+        self._xi_qp = xi_qp
+        self.internal_vars = [
+            jax.vmap(jax.vmap(_C_pt))(self.physical_quad_points),
+            jax.vmap(jax.vmap(_rho_pt))(self.physical_quad_points),
+            xi_qp,
+        ]
+
+    def set_params(self, _params):
+        pass
+
+
+class CementCloakProblem(RayleighCloakProblem):
+    """Two-phase problem: CEMENT inside the cloak annulus, SOIL everywhere else.
+
+    Used with ``mesh_voids: remove``, where the pores are already traction-free
+    holes in the mesh, so the solid phase is piecewise uniform and needs no
+    canvas lookup — just the annulus membership test. Class attrs set by
+    ``build_solid_problem``."""
+
+    def custom_init(self):
+        geo = self._geometry
+        C0, rho0 = self._C0, self._rho0                              # soil
+        C_cem, rho_cem = type(self)._C_cement, type(self)._rho_cement
+        xi_fn = type(self).__dict__["_xi_fn"]
+
+        def _C_pt(x):
+            return jnp.where(geo.in_cloak(x), C_cem, C0)
+
+        def _rho_pt(x):
+            return jnp.where(geo.in_cloak(x), rho_cem, rho0)
 
         xi_qp = jax.vmap(jax.vmap(xi_fn))(self.physical_quad_points)
         self._xi_qp = xi_qp
@@ -265,31 +299,75 @@ class PixelMaterialProblem(RayleighCloakProblem):
 
 
 def build_solid_problem(mesh, cfg, dp, geometry):
-    """Uniform-cement problem on the solid-only (voids-removed) cloak mesh.
+    """Two-phase problem on the solid-only (voids-removed) cloak mesh.
 
     With ``mesh_voids: remove`` the pores are genuine holes in ``mesh``
-    (traction-free), so the meshed material is just homogeneous cement + PML —
-    identical to the reference material map. We therefore reuse ``build_problem``
-    with ``is_reference=True`` (uniform C0, rho0), which keeps the source, BCs and
-    PML profile unchanged. The cloak's effective anisotropy now *emerges* from the
-    perforation geometry rather than from a prescribed C(x)."""
-    solid_cfg = cfg.model_copy(update={"is_reference": True})
-    return build_problem(mesh, solid_cfg, dp, geometry)
+    (traction-free), so only the solid phase is discretised — and that solid is
+    **cement** (``cfg.material_micro``) inside the cloak annulus and **soil**
+    (``cfg.material``) in the half-space and PML around it. The cloak's effective
+    anisotropy *emerges* from the perforation geometry rather than from a
+    prescribed C(x); what the geometry perforates has to be the material the
+    cells were designed and homogenised in.
+
+    This previously reused ``build_problem(is_reference=True)``, which is uniform
+    C0/rho0 — i.e. it put SOIL in the ligaments. That made the cloak ~7x softer
+    than designed and softer than its own surroundings (the designs need ~10x
+    stiffer), so u_ratio measured nothing. See :class:`MicroMaterialConfig`.
+    """
+    mm = cfg.material_micro
+    if not mm.enabled:
+        # A/B escape hatch only: reproduces the pre-fix single-material model.
+        print("  !! material_micro.enabled=false — SOIL in the cloak ligaments "
+              "(pre-fix behaviour, not physical)")
+        return build_problem(mesh, cfg.model_copy(update={"is_reference": True}),
+                             dp, geometry)
+
+    C_cement = C_iso(mm.lam, mm.mu)
+    print(f"  cloak solid = cement: E={mm.E:.4g} Pa  nu={mm.nu}  rho={mm.rho:.4g} kg/m^3 "
+          f"(C11={float(C_cement[0,0,0,0]):.4g})")
+    print(f"  background  = soil  : E={2*dp.mu*(1+dp.nu):.4g} Pa  nu={dp.nu:.4g}  "
+          f"rho={dp.rho0:.4g} kg/m^3 (C11={float(dp.lam + 2*dp.mu):.4g})")
+
+    Cls = type("CementCloakProblemInstance", (CementCloakProblem,), {
+        "_omega": dp.omega, "_geometry": geometry, "_is_reference": False,
+        "_C0": C_iso(dp.lam, dp.mu), "_rho0": dp.rho0,
+        "_xi_fn": make_xi_profile(dp),
+        "_x_src": dp.x_src, "_sigma_src": dp.sigma_src, "_F0": dp.F0,
+        "_cell_decomp": None, "_n_C_params": cfg.cells.n_C_params,
+        "_source_type": cfg.source.source_type, "_wave_type": cfg.source.wave_type,
+        "_lam_param": dp.lam, "_mu_param": dp.mu,
+        "_C_cement": C_cement, "_rho_cement": mm.rho,
+    })
+    return Cls(mesh=mesh, vec=4, dim=2, ele_type=cfg.mesh.ele_type,
+               dirichlet_bc_info=_make_dirichlet_bc(dp),
+               location_fns=[_make_top_surface(dp)])
 
 
 def build_pixel_problem(mesh, cfg, dp, geometry, canvas, cloak_bbox, void_ratio):
-    C0 = C_iso(dp.lam, dp.mu)
-    C_void = C_iso(dp.lam * void_ratio, dp.mu * void_ratio)
+    """Legacy ``mesh_voids: weak`` path — pores kept in the mesh as ersatz fill.
+
+    Same two-phase material as ``build_solid_problem`` (cement ligaments, soil
+    background); only the *voids* differ, being weak fill rather than holes. The
+    ersatz medium is scaled off the CEMENT it replaces, so the void-model A/B
+    isolates the void treatment instead of also swapping the solid phase.
+    """
+    C0 = C_iso(dp.lam, dp.mu)                        # soil background
+    mm = cfg.material_micro
+    lam_s, mu_s, rho_s = ((mm.lam, mm.mu, mm.rho) if mm.enabled
+                          else (dp.lam, dp.mu, dp.rho0))
+    C_solid = C_iso(lam_s, mu_s)                     # cement ligaments
+    C_void = C_iso(lam_s * void_ratio, mu_s * void_ratio)
     Cls = type("PixelProblemInstance", (PixelMaterialProblem,), {
         "_omega": dp.omega, "_geometry": geometry, "_is_reference": False,
         "_C0": C0, "_rho0": dp.rho0, "_xi_fn": make_xi_profile(dp),
+        "_C_solid": C_solid, "_rho_solid": rho_s,
         "_x_src": dp.x_src, "_sigma_src": dp.sigma_src, "_F0": dp.F0,
         "_cell_decomp": None, "_n_C_params": cfg.cells.n_C_params,
         "_source_type": cfg.source.source_type, "_wave_type": cfg.source.wave_type,
         "_lam_param": dp.lam, "_mu_param": dp.mu,
         "_canvas_jnp": jnp.asarray(canvas, dtype=jnp.float32),
         "_cloak_bbox": cloak_bbox, "_C_void": C_void,
-        "_rho_void": dp.rho0 * void_ratio,
+        "_rho_void": rho_s * void_ratio,
     })
     return Cls(mesh=mesh, vec=4, dim=2, ele_type=cfg.mesh.ele_type,
                dirichlet_bc_info=_make_dirichlet_bc(dp),

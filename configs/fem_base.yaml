@@ -1,9 +1,23 @@
 is_reference: false
 geometry_type: triangular
 
+# Background half-space: soil. E = 0.36 GPa, nu = 0.25 (cp = sqrt(3)*cs).
 material:
   rho0: 1600.0
   cs: 300.0
+
+# Solid phase of the cloak MICROSTRUCTURE: cement. The generated cells are
+# perforations of this material, so with `mesh_voids: remove` the meshed
+# ligaments inside the cloak annulus get these constants and everything outside
+# (half-space + PML) keeps `material:` above. 83x stiffer than the soil — the
+# homogenised cell targets (C11 up to 3.5e9) are unreachable by perforating soil.
+# Must match the constants the cell dataset was homogenised against, which the
+# design pipeline reads from optimization.topo_neural.{E_cement,nu_micro,rho_cement}.
+material_micro:
+  enabled: true
+  E:   30.0e9      # Pa
+  nu:  0.2
+  rho: 2300.0      # kg/m^3
 
 domain:
   f_star: 2.0
