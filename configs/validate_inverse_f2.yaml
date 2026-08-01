@@ -3,7 +3,10 @@
 
 fem_config:   configs/fem_base.yaml          # FEM setup (geometry, PML, source, TRI6)
 params:       data/optimized_params.npz       # optimiser output (per-cell homogenised C)
-cell_designs: data/cell_designs_inverse       # neural-field cement/void cells (canvas.npy per cell)
+cell_designs: data/cell_designs_inverse_TRI3  # neural-field cement/void cells (canvas.npy per cell)
+                                              # NOTE: still the OLD (TRI3-precision) design set. There is
+                                              # no _2m regeneration of the neural-field cells yet — the
+                                              # only new _2m sets are diffusion and nn (nearest-neighbour).
 
 f_star:       2.0            # normalised frequency
 mesh_voids:   remove         # pores = traction-free holes (only solid cement meshed)

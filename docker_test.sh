@@ -51,7 +51,7 @@ cfg = base.model_copy(update={
     "output_dir": "output"})
 dp = DerivedParams.from_config(cfg); geom = rv._create_geometry(cfg, dp)
 canvas, *_r, bbox, _a, _b = rv.build_canvas(
-    Path("data/optimized_params.npz"), Path("data/cell_designs_diffusion"), cfg, dp)
+    Path("data/optimized_params.npz"), Path("data/cell_designs_diffusion_2m"), cfg, dp)
 full = rv.generate_mesh_full(cfg, dp, geom)
 weak, _  = extract_submesh(full, geom)                       # defect only (old)
 solid, _ = extract_solid_submesh(full, geom, canvas, bbox)   # defect + pores (new)

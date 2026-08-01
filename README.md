@@ -23,7 +23,9 @@ convergence_sweep.py              # sweep refinement_factor (default 45->60), ch
 configs/validate_diffusion_f2.yaml # validation config (paths, f*, refinement)
 configs/fem_base.yaml             # FEM setup (geometry, PML, source, TRI6)
 data/optimized_params.npz         # optimiser output (per-cell homogenised C)
-data/cell_designs_diffusion/      # generated cells (cell_XXX/canvas.npy, weights.npz)
+data/cell_designs_diffusion_2m/   # generated cells (cell_XXX/canvas.npy, weights.npz)
+data/cell_designs_nn_2m/          # nearest-neighbour dataset match, same layout
+data/cell_designs_*_TRI3/         # superseded: designs from the old TRI3-precision dataset
 vendor/jax_fem/                   # bundled (locally modified) jax-fem fork
 vendor/rayleigh_cloak/            # bundled solver/geometry/mesh package
 pyproject.toml  install.sh
@@ -52,8 +54,11 @@ docker run --rm cloak-val                       # docker_test.sh
 ```
 
 ## Run
-Two design sets are bundled — **diffusion** (best-of-N generative) and **inverse**
-(neural-field), each with its own config (default `refinement_factor: 50`):
+Two design sets ship with a config — **diffusion** (best-of-N generative,
+regenerated against the corrected dataset/FEM precision: `cell_designs_diffusion_2m`)
+and **inverse** (neural-field, still the older `cell_designs_inverse_TRI3` set),
+each at default `refinement_factor: 50`. `cell_designs_nn_2m` is also bundled but
+has no config yet — see "Validate a different design set" below.
 ```bash
 uv run --python .venv python run_validation.py configs/validate_diffusion_f2.yaml
 uv run --python .venv python run_validation.py configs/validate_inverse_f2.yaml
@@ -64,8 +69,21 @@ Outputs (diffusion → `output/`, inverse → `output_inverse/`):
 - `cloak_structure_triangle.png` — the tiled cement/void triangle that is solved,
 - `validation_result.csv` — `u_ratio` + `max|u|/p95`.
 
-Reference homogenised (macro) ratios @ f\*=2.0: diffusion ≈ **0.97**, inverse ≈ **0.94**
-— a converged pixel solve should approach these.
+Reference homogenised (macro) ratios @ f\*=2.0 — a converged pixel solve should
+approach the value for the set it was run on:
+
+| design set | `u_ratio` | notes |
+|---|---|---|
+| `cell_designs_diffusion_2m` | **0.93** | current diffusion set (corrected dataset + FEM precision) |
+| `cell_designs_nn_2m`        | **0.82** | nearest-neighbour dataset match (0.8130, see its `PROVENANCE.txt`) |
+| `cell_designs_diffusion_TRI3` | 0.97 | **superseded** — old TRI3-precision dataset |
+| `cell_designs_inverse_TRI3`   | 0.94 | **superseded** — old TRI3-precision dataset (neural-field) |
+
+The `_TRI3` numbers are higher because that dataset's homogenised `C` was computed
+with linear TRI3 elements, which converge to stiffness *from above* and over-stiffen
+thin ligaments (+37 % C11 to +134 % C22 on the thinnest cells, vf=0.24 — see
+`mesh_refinement_selection.md` §2b). They flattered the design; the `_2m` figures
+are the honest ones. Do not compare a `_2m` pixel solve against a `_TRI3` reference.
 
 ## Convergence protocol (how to trust the number)
 Use the sweep script (builds the canvas once, redoes mesh+solve per refinement,
