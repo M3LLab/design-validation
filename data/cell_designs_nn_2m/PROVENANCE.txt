@@ -1,0 +1,7 @@
+Nearest-neighbour cell designs.
+dataset : output/ca_squared_2m/stiffness.h5 (905728 entries)
+config  : config.yaml
+params  : optimized_params.npz
+n_cloak : 100   unique entries used: 51
+match-dist (std-L2 over C11,C22,C66,C12,rho): median=0.052 mean=0.055 max=0.129
+matched-homogenised u_ratio @ f*=2.0 = 0.8130
