@@ -9,6 +9,19 @@ cloak and solves frequency-domain elastodynamics with material assigned at the
 u_ratio = <|u|> / <|u_ref|>      (1.0 = perfect cloak)
 ```
 
+**Two materials.** The cloak microstructure is *cement* (`material_micro:` in
+`configs/fem_base.yaml` — E = 30 GPa, ν = 0.2, ρ = 2300), and it sits in a *soil*
+half-space (`material:` — E = 0.36 GPa, ν = 0.25, ρ = 1600), 83× softer. The
+generated cells are perforations of the cement, so with `mesh_voids: remove` the
+meshed ligaments inside the cloak annulus get the cement constants and everything
+outside — half-space and PML — stays soil. `material_micro.E/nu/rho` must match
+the constants the cell dataset was homogenised against (the design pipeline reads
+the same three from `optimization.topo_neural.{E_cement,nu_micro,rho_cement}`).
+Solving the perforated cloak in *soil* makes it ~7× too soft — softer than its own
+surroundings, when the designs call for ~10× stiffer — and `u_ratio` then measures
+nothing. `sweep_to_oom_solid.sh` prints both materials at startup so a regression
+is visible in the first two lines of the log.
+
 This is the *exact* check that the homogenised design only approximates. At high
 enough mesh `refinement_factor` the microstructure is resolved and `u_ratio`
 converges to the true cloaking performance — which is why this is meant for a
