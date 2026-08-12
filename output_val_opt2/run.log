@@ -1,0 +1,28 @@
+[13:31:31] === logging to /home/magical/workspace/design-validation/output_val_opt2/run.log  (2026-08-06 13:31:31) ===
+[13:31:31] === validation: f*=2.0  refinement=44  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[13:31:31] --- tiling generated microstructures into the triangle ---
+[13:31:31]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[13:31:31]   triangle structure -> /home/magical/workspace/design-validation/output_val_opt2/cloak_structure_triangle.png
+[13:31:31] --- meshing + reference (defect-free) solve ---
+
+[13:32:02]   mesh: 999725 nodes, 465718 cells (335989 of 801707 elements removed, 41.9%)
+[13:32:02]   solver: {'custom_solver': <function cudss_solver at 0x7176a4341220>, 'cudss': {'hybrid_memory': False, 'verbose': True, 'exclusive_gpu': False}, 'linear': True}
+
+[13:32:22] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.31s (1-time)
+[13:32:24] [cuDSS] fwd cache=2.55s up=0.20s fact=1.37s solve=0.02s total=4.44s rel_res=2.3e-12
+[13:32:24]   reference mesh: 328268 nodes @ refinement=10 (vs 1605608 on the full cloak mesh — 80% fewer)
+[13:32:24] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[13:32:24]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[13:32:24]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[13:32:56] [cuDSS] fwd: planned n=3,998,900 nnz=175,655,092 plan=6.48s (1-time)
+[13:32:59] [cuDSS] fwd cache=6.72s up=0.59s fact=1.70s solve=0.03s total=10.03s rel_res=4.3e-11
+[13:33:00] 
+================  VALIDATION RESULT  ================
+[13:33:00]   f* = 2.0   refinement = 44   nodes = 999725
+[13:33:00]   voids = remove [holes (traction-free)]
+[13:33:00]   u_ratio = 0.8040   (1.0 = perfect cloak)
+[13:33:00]   max|u|/p95 = 3.68  (large + growing with refinement => non-PD / aliasing)
+[13:33:00]   wall = 88.8s
+[13:33:00] ====================================================
+
+[13:33:00]   result CSV -> /home/magical/workspace/design-validation/output_val_opt2/validation_result.csv

@@ -1,0 +1,28 @@
+[11:07:48] === logging to /home/magical/workspace/design-validation/output_ft_rf22/run.log  (2026-08-07 11:07:48) ===
+[11:07:48] === validation: f*=2.0  refinement=22  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[11:07:48] --- tiling generated microstructures into the triangle ---
+[11:07:48]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[11:07:48]   triangle structure -> /home/magical/workspace/design-validation/output_ft_rf22/cloak_structure_triangle.png
+[11:07:48] --- meshing + reference (defect-free) solve ---
+
+[11:07:59]   mesh: 468317 nodes, 218290 cells (93891 of 312181 elements removed, 30.1%)
+[11:07:59]   solver: {'custom_solver': <function cudss_solver at 0x79571c0efed0>, 'cudss': {'hybrid_memory': False, 'verbose': True, 'exclusive_gpu': False}, 'linear': True}
+
+[11:08:18] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.30s (1-time)
+[11:08:20] [cuDSS] fwd cache=2.53s up=0.20s fact=1.35s solve=0.02s total=4.42s rel_res=2.2e-12
+[11:08:20]   reference mesh: 328268 nodes @ refinement=10 (vs 626432 on the full cloak mesh — 48% fewer)
+[11:08:20] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[11:08:20]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[11:08:20]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[11:08:37] [cuDSS] fwd: planned n=1,873,268 nnz=82,256,500 plan=2.88s (1-time)
+[11:08:38] [cuDSS] fwd cache=2.99s up=0.27s fact=1.19s solve=0.02s total=4.91s rel_res=1.9e-11
+[11:08:39] 
+================  VALIDATION RESULT  ================
+[11:08:39]   f* = 2.0   refinement = 22   nodes = 468317
+[11:08:39]   voids = remove [holes (traction-free)]
+[11:08:39]   u_ratio = 0.7880   (1.0 = perfect cloak)
+[11:08:39]   max|u|/p95 = 3.03  (large + growing with refinement => non-PD / aliasing)
+[11:08:39]   wall = 51.5s
+[11:08:39] ====================================================
+
+[11:08:39]   result CSV -> /home/magical/workspace/design-validation/output_ft_rf22/validation_result.csv

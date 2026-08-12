@@ -1,0 +1,25 @@
+[00:33:23] === logging to /home/magical/workspace/design-validation/output_cloak_cudss/sweep.log  (2026-08-06 00:33:23) ===
+[00:33:23] === convergence sweep: f*=2.0 refinements=[22, 44, 66, 87] solver=cudss builder=uniform_cloak ele=TRI6 voids=remove ===
+[00:33:23]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+
+[00:33:43] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.32s (1-time)
+[00:33:45] [cuDSS] fwd cache=2.55s up=0.20s fact=1.36s solve=0.02s total=4.46s rel_res=1.2e-12
+[00:33:46] === reference solved ONCE on a coarse mesh: 328268 nodes @ refinement=10, 22s, 179 fixed eval points ===
+
+[00:33:57] [refinement= 22] nodes=468095 dof=1872380 h_cloak=2.63e-03 e/px=0.51  <-- BELOW 1 e/px: microstructure NOT resolved ... solving
+[00:33:57]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[00:33:57]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[00:34:14] [cuDSS] fwd: planned n=1,872,380 nnz=82,252,468 plan=2.84s (1-time)
+[00:34:16] [cuDSS] fwd cache=2.95s up=0.27s fact=1.16s solve=0.02s total=4.84s rel_res=1.8e-11
+[00:34:16]            u_ratio=0.7124  max|u|/p95=3.8  wall=30s  rss=11.6GB
+
+[00:34:47] [refinement= 44] nodes=1000477 dof=4001908 h_cloak=1.31e-03 e/px=1.01 ... solving
+[00:34:47]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[00:34:47]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[00:35:19] [cuDSS] fwd: planned n=4,001,908 nnz=175,801,812 plan=6.67s (1-time)
+[00:35:22] [cuDSS] fwd cache=6.90s up=0.58s fact=1.81s solve=0.03s total=10.30s rel_res=4.0e-11
+[00:35:23]            u_ratio=0.7550  max|u|/p95=7.1  wall=67s  rss=24.1GB
+
+[00:36:30] [refinement= 66] nodes=1830620 dof=7322480 h_cloak=8.75e-04 e/px=1.52 ... solving
+[00:36:30]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[00:36:30]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)

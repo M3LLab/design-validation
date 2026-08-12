@@ -1,1 +1,8 @@
 __pycache__/
+.venv/
+
+# Regenerable gmsh caches. These dominate an output dir (the rf=44 cloak mesh is
+# 226 MB on its own) and are rebuilt from the config in ~30 s. The evidence a run
+# produces — validation_result.csv, convergence.csv, run.log, the structure PNG —
+# is small and IS tracked.
+*.msh

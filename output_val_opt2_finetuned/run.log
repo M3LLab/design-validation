@@ -1,0 +1,28 @@
+[12:21:57] === logging to /home/magical/workspace/design-validation/output_val_opt2_finetuned/run.log  (2026-08-07 12:21:57) ===
+[12:21:57] === validation: f*=2.0  refinement=44  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[12:21:57] --- tiling generated microstructures into the triangle ---
+[12:21:57]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[12:21:57]   triangle structure -> /home/magical/workspace/design-validation/output_val_opt2_finetuned/cloak_structure_triangle.png
+[12:21:57] --- meshing + reference (defect-free) solve ---
+
+[12:22:28]   mesh: 1002050 nodes, 466563 cells (335144 of 801707 elements removed, 41.8%)
+[12:22:28]   solver: {'custom_solver': <function cudss_solver at 0x789bec1a5430>, 'cudss': {'hybrid_memory': False, 'verbose': True, 'exclusive_gpu': False}, 'linear': True}
+
+[12:22:48] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.34s (1-time)
+[12:22:49] [cuDSS] fwd cache=2.57s up=0.20s fact=1.34s solve=0.02s total=4.47s rel_res=1.3e-12
+[12:22:50]   reference mesh: 328268 nodes @ refinement=10 (vs 1605608 on the full cloak mesh — 80% fewer)
+[12:22:50] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[12:22:50]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[12:22:50]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[12:23:21] [cuDSS] fwd: planned n=4,008,200 nnz=176,006,500 plan=6.45s (1-time)
+[12:23:24] [cuDSS] fwd cache=6.68s up=0.58s fact=1.83s solve=0.04s total=10.07s rel_res=4.3e-11
+[12:23:25] 
+================  VALIDATION RESULT  ================
+[12:23:25]   f* = 2.0   refinement = 44   nodes = 1002050
+[12:23:25]   voids = remove [holes (traction-free)]
+[12:23:25]   u_ratio = 0.8340   (1.0 = perfect cloak)
+[12:23:25]   max|u|/p95 = 3.20  (large + growing with refinement => non-PD / aliasing)
+[12:23:25]   wall = 87.5s
+[12:23:25] ====================================================
+
+[12:23:25]   result CSV -> /home/magical/workspace/design-validation/output_val_opt2_finetuned/validation_result.csv

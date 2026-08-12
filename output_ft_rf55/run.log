@@ -1,0 +1,28 @@
+[11:08:41] === logging to /home/magical/workspace/design-validation/output_ft_rf55/run.log  (2026-08-07 11:08:41) ===
+[11:08:41] === validation: f*=2.0  refinement=55  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[11:08:41] --- tiling generated microstructures into the triangle ---
+[11:08:41]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[11:08:41]   triangle structure -> /home/magical/workspace/design-validation/output_ft_rf55/cloak_structure_triangle.png
+[11:08:41] --- meshing + reference (defect-free) solve ---
+
+[11:09:27]   mesh: 1379095 nodes, 645900 cells (508019 of 1153919 elements removed, 44.0%)
+[11:09:27]   solver: {'custom_solver': <function cudss_solver at 0x78386c0ebed0>, 'cudss': {'hybrid_memory': False, 'verbose': True, 'exclusive_gpu': False}, 'linear': True}
+
+[11:09:47] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.30s (1-time)
+[11:09:48] [cuDSS] fwd cache=2.52s up=0.20s fact=1.35s solve=0.02s total=4.42s rel_res=1.2e-12
+[11:09:49]   reference mesh: 328268 nodes @ refinement=10 (vs 2310076 on the full cloak mesh — 86% fewer)
+[11:09:49] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[11:09:49]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[11:09:49]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[11:10:31] [cuDSS] fwd: planned n=5,516,380 nnz=243,175,860 plan=8.92s (1-time)
+[11:10:35] [cuDSS] fwd cache=9.25s up=0.79s fact=2.19s solve=0.05s total=13.65s rel_res=5.5e-11
+[11:10:36] 
+================  VALIDATION RESULT  ================
+[11:10:36]   f* = 2.0   refinement = 55   nodes = 1379095
+[11:10:36]   voids = remove [holes (traction-free)]
+[11:10:36]   u_ratio = 0.7337   (1.0 = perfect cloak)
+[11:10:36]   max|u|/p95 = 2.59  (large + growing with refinement => non-PD / aliasing)
+[11:10:36]   wall = 114.4s
+[11:10:36] ====================================================
+
+[11:10:36]   result CSV -> /home/magical/workspace/design-validation/output_ft_rf55/validation_result.csv

@@ -1,0 +1,30 @@
+[12:45:46] === logging to /home/magical/workspace/design-validation/output_voidsweep/optimize.log  (2026-08-06 12:45:46) ===
+[12:45:46] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[12:45:46]   void_ratio=0.0001  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=60
+[12:45:46]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[12:45:46]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[12:50:51]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (305s)
+
+[12:51:02] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.20s (1-time)
+[12:51:02] [cuDSS] fwd cache=1.38s up=0.09s fact=0.49s solve=0.02s total=2.13s rel_res=6.3e-13
+[12:51:03]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[12:51:11]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[12:51:11] 
+  Standard SIMP practice is E_min/E0 ~ 1e-9; the 1e-4 used earlier
+[12:51:11]   is ~1e5 too stiff (void = 3.3 MPa, a real solid, not a hole).
+[12:51:11] 
+    void_ratio   u_ratio  vs remove
+[12:51:44] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.20s (1-time)
+[12:51:56] [cuDSS] fwd cache=9.49s up=0.72s fact=10.14s solve=0.08s total=21.99s rel_res=3.0e-11
+[12:51:57]          1e-04    0.6897    -0.0721
+[12:52:32] [cuDSS] fwd cache=0.29s up=0.75s fact=10.07s solve=0.08s total=12.74s rel_res=3.2e-11
+[12:52:32]          1e-06    0.7611    -0.0007
+[12:53:07] [cuDSS] fwd cache=0.29s up=0.75s fact=10.14s solve=0.08s total=12.83s rel_res=4.0e-11
+[12:53:07]          1e-08    0.7677    +0.0059
+[12:53:42] [cuDSS] fwd cache=0.29s up=0.75s fact=10.15s solve=0.08s total=12.83s rel_res=2.8e-09
+[12:53:43]          1e-09    0.3402    -0.4216
+[12:54:18] [cuDSS] fwd cache=0.29s up=0.74s fact=10.15s solve=0.08s total=12.83s rel_res=3.7e-11
+[12:54:18]          1e-12    0.7161    -0.0457
+[12:54:18] 
+  remove-path truth for this design/mesh = 0.7618

@@ -1,0 +1,16 @@
+[00:36:55] === logging to /home/magical/workspace/design-validation/output_cloak_rf66/run.log  (2026-08-06 00:36:55) ===
+[00:36:55] === validation: f*=2.0  refinement=66  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[00:36:55] --- tiling generated microstructures into the triangle ---
+[00:36:55]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[00:36:55]   triangle structure -> /home/magical/workspace/design-validation/output_cloak_rf66/cloak_structure_triangle.png
+[00:36:55] --- meshing + reference (defect-free) solve ---
+
+[00:38:01]   mesh: 1830620 nodes, 863124 cells (714914 of 1578038 elements removed, 45.3%)
+[00:38:01]   solver: {'custom_solver': <function cudss_solver at 0x7c72580dfb60>, 'cudss': {'hybrid_memory': False, 'verbose': True}, 'linear': True}
+
+[00:38:21] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.40s (1-time)
+[00:38:23] [cuDSS] fwd cache=2.81s up=0.20s fact=1.37s solve=0.04s total=4.77s rel_res=1.8e-12
+[00:38:23]   reference mesh: 328268 nodes @ refinement=10 (vs 3158349 on the full cloak mesh — 90% fewer)
+[00:38:23] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[00:38:23]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[00:38:23]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)

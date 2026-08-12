@@ -1,0 +1,28 @@
+[00:31:25] === logging to /home/magical/workspace/design-validation/output_cloak_cudss/run.log  (2026-08-06 00:31:25) ===
+[00:31:25] === validation: f*=2.0  refinement=44  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[00:31:25] --- tiling generated microstructures into the triangle ---
+[00:31:25]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[00:31:25]   triangle structure -> /home/magical/workspace/design-validation/output_cloak_cudss/cloak_structure_triangle.png
+[00:31:25] --- meshing + reference (defect-free) solve ---
+
+[00:31:57]   mesh: 1000477 nodes, 466132 cells (335575 of 801707 elements removed, 41.9%)
+[00:31:57]   solver: {'custom_solver': <function cudss_solver at 0x7f011425fab0>, 'cudss': {'hybrid_memory': False, 'verbose': True}, 'linear': True}
+
+[00:32:17] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.33s (1-time)
+[00:32:18] [cuDSS] fwd cache=2.56s up=0.20s fact=1.36s solve=0.02s total=4.45s rel_res=1.5e-12
+[00:32:19]   reference mesh: 328268 nodes @ refinement=10 (vs 1605608 on the full cloak mesh — 80% fewer)
+[00:32:19] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[00:32:19]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[00:32:19]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[00:32:51] [cuDSS] fwd: planned n=4,001,908 nnz=175,801,812 plan=6.67s (1-time)
+[00:32:54] [cuDSS] fwd cache=6.90s up=0.58s fact=1.81s solve=0.03s total=10.30s rel_res=4.0e-11
+[00:32:55] 
+================  VALIDATION RESULT  ================
+[00:32:55]   f* = 2.0   refinement = 44   nodes = 1000477
+[00:32:55]   voids = remove [holes (traction-free)]
+[00:32:55]   u_ratio = 0.7550   (1.0 = perfect cloak)
+[00:32:55]   max|u|/p95 = 7.11  (large + growing with refinement => non-PD / aliasing)
+[00:32:55]   wall = 89.2s
+[00:32:55] ====================================================
+
+[00:32:55]   result CSV -> /home/magical/workspace/design-validation/output_cloak_cudss/validation_result.csv

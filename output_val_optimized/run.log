@@ -1,0 +1,28 @@
+[04:06:22] === logging to /home/magical/workspace/design-validation/output_val_optimized/run.log  (2026-08-06 04:06:22) ===
+[04:06:22] === validation: f*=2.0  refinement=44  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[04:06:22] --- tiling generated microstructures into the triangle ---
+[04:06:22]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[04:06:22]   triangle structure -> /home/magical/workspace/design-validation/output_val_optimized/cloak_structure_triangle.png
+[04:06:22] --- meshing + reference (defect-free) solve ---
+
+[04:06:53]   mesh: 1000535 nodes, 465515 cells (336192 of 801707 elements removed, 41.9%)
+[04:06:53]   solver: {'custom_solver': <function cudss_solver at 0x764cd7db1220>, 'cudss': {'hybrid_memory': False, 'verbose': True, 'exclusive_gpu': False}, 'linear': True}
+
+[04:07:13] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.36s (1-time)
+[04:07:15] [cuDSS] fwd cache=2.59s up=0.20s fact=1.36s solve=0.02s total=4.50s rel_res=1.2e-12
+[04:07:15]   reference mesh: 328268 nodes @ refinement=10 (vs 1605608 on the full cloak mesh — 80% fewer)
+[04:07:15] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[04:07:15]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[04:07:15]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[04:07:47] [cuDSS] fwd: planned n=4,002,140 nnz=175,664,212 plan=6.38s (1-time)
+[04:07:50] [cuDSS] fwd cache=6.62s up=0.59s fact=1.76s solve=0.03s total=9.97s rel_res=5.0e-11
+[04:07:51] 
+================  VALIDATION RESULT  ================
+[04:07:51]   f* = 2.0   refinement = 44   nodes = 1000535
+[04:07:51]   voids = remove [holes (traction-free)]
+[04:07:51]   u_ratio = 0.1315   (1.0 = perfect cloak)
+[04:07:51]   max|u|/p95 = 10.89  (large + growing with refinement => non-PD / aliasing)
+[04:07:51]   wall = 88.7s
+[04:07:51] ====================================================
+
+[04:07:51]   result CSV -> /home/magical/workspace/design-validation/output_val_optimized/validation_result.csv

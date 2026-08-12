@@ -1,0 +1,64 @@
+# Pixel-level topology optimisation of the tiled triangular cloak @ f*=2.0.
+#
+# Warm-started from the diffusion-2m design (validated u_ratio = 0.7550 at
+# 1 el/px on the `remove` path), so this polishes an existing design rather than
+# searching from scratch — and it attacks exactly the assembly/scattering error
+# that per-cell homogenisation structurally cannot see.
+
+fem_config:   configs/fem_base.yaml
+params:       data/optimized_params.npz
+cell_designs: data/cell_designs_diffusion_2m
+output_dir:   output_voidsweep
+
+f_star: 2.0
+solver: cudss
+# Keep at most one cuDSS factor in VRAM. The forward factor alone peaks near
+# 30.8 GB of the A6000's 46 GB at 4.86M DOF, so the adjoint's own factor cannot
+# coexist with it (cuDSS ALLOC_FAILED). Freeing the other between calls costs a
+# ~10 s re-plan per solve and is what makes the gradient fit at 1 element/pixel.
+cudss_exclusive_gpu: true
+
+# 1 element per micro-pixel inside the annulus (h_elem 0.05766 / 44 = pixel
+# 1.330e-3). uniform_cloak puts that resolution everywhere in the cloak.
+builder:           uniform_cloak
+refinement_factor: 44
+
+# Optimisation MUST keep the pores in the mesh (mesh_voids: weak) — you cannot
+# differentiate through a remeshed hole. That mesh has no 42% element removal,
+# so it is ~1.7x the DOF of the validation mesh; the surface/far field is
+# therefore coarsened hard to buy that back. Resolution INSIDE the cloak, which
+# is the only place the design lives, is unchanged.
+refinement_factor_surface: 3
+refinement_factor_outside: 0.5
+
+# Ersatz void. 1e-4 rather than the validation's 1e-6: SIMP wants a
+# well-conditioned void, and stiffness and mass share the interpolation so the
+# void's wave speed matches the solid's either way.
+void_ratio: 1.0e-4
+simp_p:     1.0        # projection does the binarising, not the penalty exponent
+
+# Filter DISABLED (0). Measured: at r=2 the warm start drops 0.6897 -> 0.2517
+# (beta=1) and only recovers to 0.6336 at beta=64, because the ~2.8 px ligaments
+# are already at the resolution limit and blurring eats their cross-section.
+# project(0)=0 and project(1)=1 exactly, so with no filter the binary warm start
+# is reproduced exactly at any beta. Grayness is self-penalising here anyway:
+# the eval sweep shows u_ratio collapses with gray fraction, so the objective
+# itself pushes the design binary.
+filter_radius_px: 0.0
+movelimit:        0.15
+max_iters:        60
+
+# beta continuation: soft early so the optimiser can move material, sharp late
+# so the final threshold-to-binary costs almost nothing.
+beta_schedule: [[1, 1], [40, 2], [70, 4], [90, 8], [105, 16]]
+
+# volume_fraction: 0 -> hold the warm start's own volume fraction
+volume_fraction: 0
+
+# Optimizer: gradient-ranked binary flips (see run_flip_optimizer). MMA on the
+# continuous relaxation diverges here because grayness is physically
+# catastrophic (8% gray = -43% u_ratio), so every relaxed path between binary
+# designs crosses a barrier the linearisation cannot see. Flips keep every
+# iterate binary and volume-preserving.
+optimizer:        flips
+flips_per_iter:   2000     # ~0.8% of the 244k free pixels, halved on rejection

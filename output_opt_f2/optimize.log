@@ -1,0 +1,400 @@
+[02:24:54] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 02:24:54) ===
+[02:24:54] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[02:24:54]   void_ratio=0.0001  simp_p=1.0  filter_r=2.0px  movelimit=0.15  max_iters=120
+[02:24:54]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[02:24:54]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[02:29:50]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (296s)
+
+[02:30:01] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.21s (1-time)
+[02:30:02] [cuDSS] fwd cache=1.40s up=0.08s fact=0.49s solve=0.02s total=2.13s rel_res=6.4e-13
+[02:30:03]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[02:30:11]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[02:30:45] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.49s (1-time)
+[02:30:57] [cuDSS] fwd cache=9.79s up=0.73s fact=10.01s solve=0.08s total=21.91s rel_res=1.7e-11
+[02:30:57]   [probe] forward: u_ratio=0.2517  46.7s  rss=22.2GB
+[02:31:32] [cuDSS] fwd cache=0.30s up=0.75s fact=10.08s solve=0.08s total=12.47s rel_res=1.7e-11
+[02:32:10] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=8.79s (1-time)
+[02:32:11] Traceback (most recent call last):
+  File "/home/magical/workspace/design-validation/optimize_pixels.py", line 510, in <module>
+    main()
+  File "/home/magical/workspace/design-validation/optimize_pixels.py", line 383, in main
+    Jv, g = val_and_grad(rho0_full, 1.0)
+  File "/home/magical/workspace/design-validation/optimize_pixels.py", line 372, in objective
+    return J_fn(to_physical(rho_vec, beta))
+  File "/home/magical/workspace/design-validation/optimize_pixels.py", line 208, in J
+    return (u_ratio(rho_full) - 1.0) ** 2
+  File "/home/magical/workspace/design-validation/optimize_pixels.py", line 202, in u_ratio
+    u = fwd(rho_full)[0]
+jax._src.source_info_util.JaxStackTraceBeforeTransformation: nvmath.bindings.cudss.cuDSSError: ALLOC_FAILED (2)
+
+The preceding stack trace is the source of the JAX operation that, once transformed by JAX, triggered the following exception.
+
+--------------------
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/magical/workspace/design-validation/optimize_pixels.py", line 510, in <module>
+    main()
+    ~~~~^^
+  File "/home/magical/workspace/design-validation/optimize_pixels.py", line 383, in main
+    Jv, g = val_and_grad(rho0_full, 1.0)
+            ~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/magical/workspace/design-validation/vendor/jax_fem/solver.py", line 1053, in f_bwd
+    vjp_result = implicit_vjp(problem, sol_list, params, v, adjoint_solver_options)
+  File "/home/magical/workspace/design-validation/vendor/jax_fem/solver.py", line 1015, in implicit_vjp
+    adjoint_vec = linear_solver(A.transpose(), v_vec, None, adjoint_solver_options)
+  File "/home/magical/workspace/design-validation/vendor/jax_fem/solver.py", line 210, in linear_solver
+    x = custom_solver(A, b, x0, solver_options)
+  File "/home/magical/workspace/design-validation/vendor/cudss_solver.py", line 163, in cudss_solver
+    cached.solver.factorize()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/magical/miniconda3/envs/jax-fem-env/lib/python3.14/site-packages/nvmath/internal/utils.py", line 586, in inner
+    result = wrapped_function(*args, **kwargs)
+  File "/home/magical/miniconda3/envs/jax-fem-env/lib/python3.14/site-packages/nvmath/internal/utils.py", line 586, in inner
+    result = wrapped_function(*args, **kwargs)
+  File "/home/magical/miniconda3/envs/jax-fem-env/lib/python3.14/site-packages/nvmath/internal/utils.py", line 586, in inner
+    result = wrapped_function(*args, **kwargs)
+  File "/home/magical/miniconda3/envs/jax-fem-env/lib/python3.14/site-packages/nvmath/sparse/advanced/direct_solver.py", line 1543, in factorize
+    r = self._execute(phase=cudss.Phase.FACTORIZATION, stream=stream)
+  File "/home/magical/miniconda3/envs/jax-fem-env/lib/python3.14/site-packages/nvmath/sparse/advanced/direct_solver.py", line 1653, in _execute
+    cudss.execute(self.handle, phase, self.config_ptr, self.data_ptr, self.a_ptr, self.x_ptr, self.b_ptr)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "nvmath/bindings/cudss.pyx", line 318, in nvmath.bindings.cudss.execute
+  File "nvmath/bindings/cudss.pyx", line 322, in nvmath.bindings.cudss.execute
+  File "nvmath/bindings/cudss.pyx", line 206, in nvmath.bindings.cudss.check_status
+nvmath.bindings.cudss.cuDSSError: ALLOC_FAILED (2)
+--------------------
+For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.
+[02:35:11] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 02:35:11) ===
+[02:35:11] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[02:35:11]   void_ratio=0.0001  simp_p=1.0  filter_r=2.0px  movelimit=0.15  max_iters=120
+[02:35:11]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[02:35:11]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[02:40:13]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (303s)
+
+[02:40:25] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.20s (1-time)
+[02:40:25] [cuDSS] fwd cache=1.38s up=0.08s fact=0.49s solve=0.02s total=2.11s rel_res=5.3e-13
+[02:40:26]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[02:40:34]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[02:40:34] 
+  parameterisation           u_ratio   gray%   vol
+[02:41:08] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.43s (1-time)
+[02:41:20] [cuDSS] fwd cache=9.73s up=0.73s fact=10.08s solve=0.08s total=21.88s rel_res=3.0e-11
+[02:41:20]   binary (no filt/proj)      0.6897   0.00  0.537
+[02:41:56] [cuDSS] fwd cache=0.30s up=0.75s fact=10.08s solve=0.08s total=12.49s rel_res=1.7e-11
+[02:41:56]   filter r=2.0, beta=1       0.2517  43.90  0.538
+[02:42:31] [cuDSS] fwd cache=0.30s up=0.74s fact=10.14s solve=0.08s total=12.53s rel_res=1.9e-11
+[02:42:31]   filter r=2.0, beta=4       0.2849  31.29  0.539
+[02:43:06] [cuDSS] fwd cache=0.30s up=0.75s fact=10.21s solve=0.08s total=12.61s rel_res=2.3e-11
+[02:43:07]   filter r=2.0, beta=8       0.3916   8.12  0.540
+[02:43:41] [cuDSS] fwd cache=0.30s up=0.74s fact=10.22s solve=0.08s total=12.61s rel_res=2.6e-11
+[02:43:42]   filter r=2.0, beta=16      0.5253   1.36  0.539
+[02:44:17] [cuDSS] fwd cache=0.30s up=0.74s fact=10.28s solve=0.08s total=12.67s rel_res=2.8e-11
+[02:44:17]   filter r=2.0, beta=32      0.6076   0.13  0.539
+[02:44:52] [cuDSS] fwd cache=0.29s up=0.74s fact=10.29s solve=0.08s total=12.66s rel_res=2.9e-11
+[02:44:52]   filter r=2.0, beta=64      0.6336   0.13  0.539
+[02:45:25] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 02:45:25) ===
+[02:45:25] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[02:45:25]   void_ratio=0.0001  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=120
+[02:45:25]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[02:45:25]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[02:50:26]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (301s)
+
+[02:50:37] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.21s (1-time)
+[02:50:38] [cuDSS] fwd cache=1.39s up=0.08s fact=0.49s solve=0.02s total=2.12s rel_res=5.4e-13
+[02:50:39]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[02:50:47]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[02:50:47]   volume constraint: mean(rho_free) <= 0.5292 (start 0.5292)
+[02:51:21] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.46s (1-time)
+[02:51:32] [cuDSS] fwd cache=9.76s up=0.73s fact=10.08s solve=0.08s total=21.94s rel_res=3.0e-11
+[02:56:34] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 02:56:34) ===
+[02:56:34] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[02:56:34]   void_ratio=0.0001  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=60
+[02:56:34]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[02:56:34]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[03:01:34]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (300s)
+
+[03:01:45] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.18s (1-time)
+[03:01:45] [cuDSS] fwd cache=1.36s up=0.08s fact=0.49s solve=0.02s total=2.12s rel_res=3.7e-13
+[03:01:46]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[03:01:54]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[03:01:54]   volume constraint: mean(rho_free) <= 0.5292 (start 0.5292)
+[03:02:28] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.20s (1-time)
+[03:02:39] [cuDSS] fwd cache=9.49s up=0.73s fact=10.07s solve=0.08s total=21.94s rel_res=3.0e-11
+[03:03:17] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.05s (1-time)
+[03:03:29] [cuDSS] adj cache=9.36s up=0.73s fact=10.14s solve=0.09s total=21.88s rel_res=nan
+[03:04:08] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.24s (1-time)
+[03:04:54] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 03:04:54) ===
+[03:04:54] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[03:04:54]   void_ratio=0.0001  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=60
+[03:04:54]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[03:04:54]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[03:09:52]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (298s)
+
+[03:10:03] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.21s (1-time)
+[03:10:04] [cuDSS] fwd cache=1.39s up=0.08s fact=0.50s solve=0.02s total=2.15s rel_res=6.6e-13
+[03:10:04]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[03:10:12]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[03:10:12]   volume constraint: mean(rho_free) <= 0.5292 (start 0.5292)
+[03:10:46] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.18s (1-time)
+[03:10:58] [cuDSS] fwd cache=9.47s up=0.73s fact=10.13s solve=0.08s total=21.97s rel_res=3.0e-11
+[03:11:36] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.27s (1-time)
+[03:11:48] [cuDSS] adj cache=9.56s up=0.73s fact=10.15s solve=0.08s total=22.10s rel_res=3.3e-10
+[03:12:05]   [  1] beta= 1.0  J=0.096289  u_ratio=0.6897  vol=0.529  gray=0.000  113s  24.6GB
+[03:12:38] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.25s (1-time)
+[03:12:50] [cuDSS] fwd cache=9.54s up=0.72s fact=10.21s solve=0.08s total=22.14s rel_res=2.3e-11
+[03:13:25] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[03:13:36] [cuDSS] adj cache=9.41s up=0.72s fact=10.22s solve=0.08s total=21.99s rel_res=2.6e-10
+[03:13:53]   [  2] beta= 1.0  J=0.160575  u_ratio=0.5993  vol=0.507  gray=0.558  108s  25.4GB
+[03:14:26] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.23s (1-time)
+[03:14:38] [cuDSS] fwd cache=9.52s up=0.73s fact=10.22s solve=0.08s total=22.13s rel_res=2.5e-11
+[03:15:13] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.13s (1-time)
+[03:15:25] [cuDSS] adj cache=9.42s up=0.72s fact=10.29s solve=0.08s total=22.07s rel_res=2.2e-10
+[03:15:42]   [  3] beta= 1.0  J=0.160784  u_ratio=0.5990  vol=0.513  gray=0.431  108s  25.7GB
+[03:16:15] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.25s (1-time)
+[03:16:26] [cuDSS] fwd cache=9.55s up=0.73s fact=10.29s solve=0.08s total=22.22s rel_res=1.9e-11
+[03:17:02] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.05s (1-time)
+[03:17:13] [cuDSS] adj cache=9.33s up=0.72s fact=10.30s solve=0.08s total=21.97s rel_res=2.0e-10
+[03:17:30]   [  4] beta= 1.0  J=0.338835  u_ratio=0.4179  vol=0.509  gray=0.535  108s  25.9GB
+[03:18:08] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 03:18:08) ===
+[03:18:08] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[03:18:08]   void_ratio=0.0001  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=60
+[03:18:08]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[03:18:08]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[03:23:05]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (297s)
+
+[03:23:16] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.19s (1-time)
+[03:23:17] [cuDSS] fwd cache=1.37s up=0.09s fact=0.49s solve=0.02s total=2.13s rel_res=4.4e-13
+[03:23:17]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[03:23:25]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[03:24:00] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.45s (1-time)
+[03:24:11] [cuDSS] fwd cache=9.75s up=0.73s fact=10.14s solve=0.08s total=22.30s rel_res=2.9e-11
+[03:24:50] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.20s (1-time)
+[03:25:01] [cuDSS] adj cache=9.49s up=0.73s fact=10.21s solve=0.08s total=22.11s rel_res=3.3e-10
+[03:25:06] 
+  J0 = 0.09628923   u_ratio = 0.689695
+[03:25:06]   <g,d> (adjoint)      = +8.084398e-01
+[03:25:06]          h     (J(x+hd)-J0)/h   rel. err
+[03:25:40] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.29s (1-time)
+[03:25:51] [cuDSS] fwd cache=9.58s up=0.73s fact=10.22s solve=0.08s total=22.21s rel_res=2.9e-11
+[03:26:27] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.17s (1-time)
+[03:26:39] [cuDSS] adj cache=9.45s up=0.73s fact=10.29s solve=0.08s total=22.12s rel_res=3.2e-10
+[03:26:42]      1e-02       8.039974e-01      0.55%
+[03:27:15] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.20s (1-time)
+[03:27:27] [cuDSS] fwd cache=9.49s up=0.73s fact=10.30s solve=0.08s total=22.19s rel_res=3.0e-11
+[03:28:02] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.15s (1-time)
+[03:28:13] [cuDSS] adj cache=9.43s up=0.72s fact=10.30s solve=0.08s total=22.07s rel_res=3.3e-10
+[03:28:17]      1e-03       8.080494e-01      0.05%
+[03:29:43] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 03:29:43) ===
+[03:29:43] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[03:29:43]   void_ratio=0.0001  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=60
+[03:29:43]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[03:29:43]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[03:34:47]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (303s)
+
+[03:34:57] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.20s (1-time)
+[03:34:58] [cuDSS] fwd cache=1.38s up=0.08s fact=0.49s solve=0.02s total=2.13s rel_res=5.2e-13
+[03:34:59]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[03:35:07]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[03:35:41] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.24s (1-time)
+[03:35:52] [cuDSS] fwd cache=9.53s up=0.72s fact=10.08s solve=0.08s total=21.99s rel_res=3.0e-11
+[03:36:30] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.10s (1-time)
+[03:36:41] [cuDSS] adj cache=9.39s up=0.72s fact=10.21s solve=0.08s total=21.96s rel_res=3.3e-10
+[03:36:46]   [  1] J=0.096289  u_ratio=0.6897  vol=0.5292  k=2000  100s  24.6GB
+[03:37:19] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.15s (1-time)
+[03:37:31] [cuDSS] fwd cache=9.44s up=0.73s fact=10.22s solve=0.08s total=22.05s rel_res=3.1e-11
+[03:38:07] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.18s (1-time)
+[03:38:18] [cuDSS] adj cache=9.48s up=0.74s fact=10.29s solve=0.08s total=22.16s rel_res=3.4e-10
+[03:38:22]   [  2] J=0.061241  u_ratio=0.7525  vol=0.5292  k=2000  95s  25.4GB
+[03:38:55] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.26s (1-time)
+[03:39:07] [cuDSS] fwd cache=9.56s up=0.73s fact=10.29s solve=0.08s total=22.27s rel_res=3.3e-11
+[03:39:42] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.11s (1-time)
+[03:39:54] [cuDSS] adj cache=9.41s up=0.72s fact=10.30s solve=0.08s total=22.07s rel_res=3.6e-10
+[03:39:57]   [  3] J=0.125020 u_ratio=0.6464  WORSE after 2000 flips -> revert, k=1000
+[03:40:30] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.19s (1-time)
+[03:40:41] [cuDSS] fwd cache=9.49s up=0.72s fact=10.36s solve=0.08s total=22.24s rel_res=3.0e-11
+[03:41:17] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.03s (1-time)
+[03:41:28] [cuDSS] adj cache=9.32s up=0.72s fact=10.37s solve=0.08s total=22.03s rel_res=3.4e-10
+[03:41:31]   [  4] J=0.198218 u_ratio=0.5548  WORSE after 1000 flips -> revert, k=500
+[03:42:26] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 03:42:26) ===
+[03:42:26] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[03:42:26]   void_ratio=0.0001  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=60
+[03:42:26]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[03:42:26]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[03:47:34]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (308s)
+
+[03:47:46] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.21s (1-time)
+[03:47:46] [cuDSS] fwd cache=1.39s up=0.08s fact=0.49s solve=0.02s total=2.14s rel_res=5.1e-13
+[03:47:47]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[03:47:55]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[03:48:29] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.37s (1-time)
+[03:48:40] [cuDSS] fwd cache=9.66s up=0.73s fact=10.14s solve=0.08s total=22.17s rel_res=3.0e-11
+[03:49:19] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.03s (1-time)
+[03:49:30] [cuDSS] adj cache=9.32s up=0.72s fact=10.16s solve=0.08s total=21.84s rel_res=3.3e-10
+[03:49:35]   [  1] J=0.096289  u_ratio=0.6897  vol=0.5292  k=2000  101s  24.6GB
+[03:50:09] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.30s (1-time)
+[03:50:20] [cuDSS] fwd cache=9.60s up=0.73s fact=10.22s solve=0.08s total=22.23s rel_res=3.1e-11
+[03:50:55] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[03:51:07] [cuDSS] adj cache=9.38s up=0.72s fact=10.30s solve=0.08s total=22.02s rel_res=3.4e-10
+[03:51:10]   [  2] J=0.061241  u_ratio=0.7525  vol=0.5292  k=2000  95s  25.5GB
+[03:51:44] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.31s (1-time)
+[03:51:55] [cuDSS] fwd cache=9.62s up=0.74s fact=10.30s solve=0.08s total=22.33s rel_res=3.3e-11
+[03:52:31] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.06s (1-time)
+[03:52:42] [cuDSS] adj cache=9.35s up=0.72s fact=10.31s solve=0.08s total=22.00s rel_res=3.5e-10
+[03:52:45]   [  3] J=0.125020 u_ratio=0.6464  WORSE after 2000 flips -> revert to iter 2, k=1000
+[03:53:19] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.27s (1-time)
+[03:53:30] [cuDSS] fwd cache=9.57s up=0.72s fact=10.30s solve=0.08s total=22.28s rel_res=3.3e-11
+[03:54:05] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[03:54:17] [cuDSS] adj cache=9.38s up=0.72s fact=10.31s solve=0.08s total=22.03s rel_res=3.6e-10
+[03:54:20]   [  4] J=0.158113 u_ratio=0.6024  WORSE after 1000 flips -> revert to iter 2, k=500
+[03:54:53] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.15s (1-time)
+[03:55:05] [cuDSS] fwd cache=9.45s up=0.72s fact=10.31s solve=0.08s total=22.15s rel_res=3.1e-11
+[03:55:40] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[03:55:52] [cuDSS] adj cache=9.41s up=0.72s fact=10.31s solve=0.08s total=22.06s rel_res=3.8e-10
+[03:55:55]   [  5] J=0.157669 u_ratio=0.6029  WORSE after 500 flips -> revert to iter 2, k=250
+[03:56:28] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.32s (1-time)
+[03:56:40] [cuDSS] fwd cache=9.61s up=0.72s fact=10.36s solve=0.08s total=22.37s rel_res=3.2e-11
+[03:57:16] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.10s (1-time)
+[03:57:27] [cuDSS] adj cache=9.39s up=0.72s fact=10.37s solve=0.08s total=22.13s rel_res=3.8e-10
+[03:57:30]   [  6] J=0.117836 u_ratio=0.6567  WORSE after 250 flips -> revert to iter 2, k=125
+[03:58:04] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.26s (1-time)
+[03:58:15] [cuDSS] fwd cache=9.56s up=0.73s fact=10.37s solve=0.08s total=22.36s rel_res=3.7e-11
+[03:58:51] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.16s (1-time)
+[03:59:02] [cuDSS] adj cache=9.45s up=0.72s fact=10.38s solve=0.08s total=22.18s rel_res=4.3e-10
+[03:59:05]   [  7] J=0.038669  u_ratio=0.8034  vol=0.5292  k=125  95s  26.3GB
+[03:59:39] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.37s (1-time)
+[03:59:50] [cuDSS] fwd cache=9.67s up=0.72s fact=10.38s solve=0.08s total=22.46s rel_res=3.6e-11
+[04:00:26] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.28s (1-time)
+[04:00:38] [cuDSS] adj cache=9.57s up=0.72s fact=10.38s solve=0.08s total=22.32s rel_res=3.8e-10
+[04:00:41]   [  8] J=0.141108 u_ratio=0.6244  WORSE after 124 flips -> revert to iter 7, k=62
+[04:01:14] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.23s (1-time)
+[04:01:26] [cuDSS] fwd cache=9.52s up=0.72s fact=10.38s solve=0.08s total=22.30s rel_res=3.4e-11
+[04:02:01] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[04:02:12] [cuDSS] adj cache=9.38s up=0.72s fact=10.38s solve=0.08s total=22.11s rel_res=3.9e-10
+[04:02:16]   [  9] J=0.075770 u_ratio=0.7247  WORSE after 62 flips -> revert to iter 7, k=50
+[04:02:49] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.24s (1-time)
+[04:03:00] [cuDSS] fwd cache=9.53s up=0.73s fact=10.38s solve=0.08s total=22.31s rel_res=3.5e-11
+[04:03:36] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.08s (1-time)
+[04:03:47] [cuDSS] adj cache=9.37s up=0.72s fact=10.39s solve=0.08s total=22.11s rel_res=3.8e-10
+[04:03:50]   [ 10] J=0.067965 u_ratio=0.7393  WORSE after 50 flips -> revert to iter 7, k=50
+[04:04:24] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.33s (1-time)
+[04:04:35] [cuDSS] fwd cache=9.62s up=0.74s fact=10.39s solve=0.08s total=22.44s rel_res=3.5e-11
+[04:05:11] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.18s (1-time)
+[04:05:23] [cuDSS] adj cache=9.47s up=0.72s fact=10.40s solve=0.08s total=22.24s rel_res=3.8e-10
+[04:05:26]   [ 11] J=0.067965 u_ratio=0.7393  WORSE after 50 flips -> revert to iter 7, k=50
+[12:55:27] === logging to /home/magical/workspace/design-validation/output_opt_f2/optimize.log  (2026-08-06 12:55:27) ===
+[12:55:27] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[12:55:27]   void_ratio=1e-06  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=60
+[12:55:27]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[12:55:27]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[13:00:36]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (309s)
+
+[13:00:47] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.20s (1-time)
+[13:00:48] [cuDSS] fwd cache=1.38s up=0.08s fact=0.49s solve=0.02s total=2.14s rel_res=6.1e-13
+[13:00:48]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[13:00:56]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[13:01:30] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.22s (1-time)
+[13:01:41] [cuDSS] fwd cache=9.51s up=0.72s fact=10.07s solve=0.08s total=21.91s rel_res=3.2e-11
+[13:02:19] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.07s (1-time)
+[13:02:30] [cuDSS] adj cache=9.36s up=0.72s fact=10.14s solve=0.08s total=21.85s rel_res=3.6e-10
+[13:02:35]   [  1] J=0.057058  u_ratio=0.7611  vol=0.5292  k=2000  99s  24.5GB
+[13:03:08] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[13:03:20] [cuDSS] fwd cache=9.38s up=0.72s fact=10.22s solve=0.08s total=21.99s rel_res=3.0e-11
+[13:03:55] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.02s (1-time)
+[13:04:06] [cuDSS] adj cache=9.31s up=0.72s fact=10.23s solve=0.08s total=21.88s rel_res=2.5e-10
+[13:04:10]   [  2] J=0.615881 u_ratio=0.2152  WORSE after 2000 flips -> revert to iter 1, k=1000
+[13:04:43] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.27s (1-time)
+[13:04:54] [cuDSS] fwd cache=9.56s up=0.73s fact=10.23s solve=0.08s total=22.18s rel_res=4.8e-11
+[13:05:29] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.03s (1-time)
+[13:05:41] [cuDSS] adj cache=9.32s up=0.72s fact=10.29s solve=0.08s total=21.97s rel_res=3.1e-10
+[13:05:44]   [  3] J=0.579200 u_ratio=0.2389  WORSE after 1000 flips -> revert to iter 1, k=500
+[13:06:17] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.17s (1-time)
+[13:06:28] [cuDSS] fwd cache=9.46s up=0.72s fact=10.30s solve=0.08s total=22.15s rel_res=3.3e-11
+[13:07:04] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.10s (1-time)
+[13:07:15] [cuDSS] adj cache=9.39s up=0.72s fact=10.31s solve=0.08s total=22.04s rel_res=4.0e-10
+[13:07:18]   [  4] J=0.306098 u_ratio=0.4467  WORSE after 500 flips -> revert to iter 1, k=250
+[13:07:51] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.18s (1-time)
+[13:08:03] [cuDSS] fwd cache=9.47s up=0.72s fact=10.30s solve=0.08s total=22.14s rel_res=3.2e-11
+[13:08:38] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.05s (1-time)
+[13:08:50] [cuDSS] adj cache=9.34s up=0.72s fact=10.37s solve=0.08s total=22.05s rel_res=3.4e-10
+[13:08:53]   [  5] J=0.233768 u_ratio=0.5165  WORSE after 250 flips -> revert to iter 1, k=125
+[13:09:26] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.01s (1-time)
+[13:09:37] [cuDSS] fwd cache=9.30s up=0.72s fact=10.30s solve=0.08s total=21.96s rel_res=3.3e-11
+[13:10:12] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.10s (1-time)
+[13:10:24] [cuDSS] adj cache=9.39s up=0.72s fact=10.37s solve=0.08s total=22.10s rel_res=3.7e-10
+[13:10:27]   [  6] J=0.045476  u_ratio=0.7867  vol=0.5292  k=188  94s  26.0GB
+[13:11:00] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.20s (1-time)
+[13:11:12] [cuDSS] fwd cache=9.49s up=0.72s fact=10.36s solve=0.08s total=22.22s rel_res=3.2e-11
+[13:11:47] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[13:11:59] [cuDSS] adj cache=9.39s up=0.72s fact=10.37s solve=0.08s total=22.12s rel_res=3.5e-10
+[13:12:02]   [  7] J=0.074872 u_ratio=0.7264  WORSE after 188 flips -> revert to iter 6, k=94
+[13:12:35] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.13s (1-time)
+[13:12:47] [cuDSS] fwd cache=9.42s up=0.72s fact=10.38s solve=0.08s total=22.15s rel_res=3.2e-11
+[13:13:22] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.11s (1-time)
+[13:13:34] [cuDSS] adj cache=9.40s up=0.72s fact=10.37s solve=0.08s total=22.11s rel_res=3.7e-10
+[13:13:37]   [  8] J=0.047063 u_ratio=0.7831  WORSE after 94 flips -> revert to iter 6, k=47
+[13:14:10] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.05s (1-time)
+[13:14:21] [cuDSS] fwd cache=9.34s up=0.72s fact=10.36s solve=0.08s total=22.07s rel_res=3.2e-11
+[13:14:57] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.10s (1-time)
+[13:15:08] [cuDSS] adj cache=9.39s up=0.72s fact=10.37s solve=0.08s total=22.11s rel_res=3.7e-10
+[13:15:11]   [  9] J=0.037768  u_ratio=0.8057  vol=0.5292  k=71  95s  26.2GB
+[13:15:44] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[13:15:56] [cuDSS] fwd cache=9.41s up=0.72s fact=10.37s solve=0.08s total=22.16s rel_res=3.5e-11
+[13:16:31] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[13:16:43] [cuDSS] adj cache=9.39s up=0.72s fact=10.38s solve=0.08s total=22.13s rel_res=4.0e-10
+[13:16:46]   [ 10] J=0.035256  u_ratio=0.8122  vol=0.5292  k=107  95s  26.3GB
+[13:17:19] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.13s (1-time)
+[13:17:31] [cuDSS] fwd cache=9.42s up=0.72s fact=10.37s solve=0.08s total=22.18s rel_res=3.1e-11
+[13:18:06] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.16s (1-time)
+[13:18:18] [cuDSS] adj cache=9.45s up=0.72s fact=10.38s solve=0.08s total=22.19s rel_res=3.2e-10
+[13:18:21]   [ 11] J=0.425326 u_ratio=0.3478  WORSE after 106 flips -> revert to iter 10, k=53
+[13:18:54] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.15s (1-time)
+[13:19:05] [cuDSS] fwd cache=9.44s up=0.72s fact=10.37s solve=0.08s total=22.18s rel_res=3.2e-11
+[13:19:41] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[13:19:52] [cuDSS] adj cache=9.41s up=0.72s fact=10.37s solve=0.08s total=22.12s rel_res=3.3e-10
+[13:19:56]   [ 12] J=0.349127 u_ratio=0.4091  WORSE after 52 flips -> revert to iter 10, k=26
+[13:20:29] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.17s (1-time)
+[13:20:40] [cuDSS] fwd cache=9.47s up=0.72s fact=10.37s solve=0.08s total=22.27s rel_res=3.6e-11
+[13:21:16] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.14s (1-time)
+[13:21:27] [cuDSS] adj cache=9.43s up=0.72s fact=10.37s solve=0.08s total=22.16s rel_res=3.8e-10
+[13:21:31]   [ 13] J=0.169766 u_ratio=0.5880  WORSE after 26 flips -> revert to iter 10, k=13
+[13:22:04] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.11s (1-time)
+[13:22:15] [cuDSS] fwd cache=9.39s up=0.72s fact=10.37s solve=0.08s total=22.13s rel_res=3.7e-11
+[13:22:51] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.20s (1-time)
+[13:23:02] [cuDSS] adj cache=9.49s up=0.72s fact=10.38s solve=0.08s total=22.22s rel_res=4.1e-10
+[13:23:06]   [ 14] J=0.022588  u_ratio=0.8497  vol=0.5292  k=20  95s  26.5GB
+[13:23:39] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.27s (1-time)
+[13:23:50] [cuDSS] fwd cache=9.56s up=0.72s fact=10.38s solve=0.08s total=22.36s rel_res=3.4e-11
+[13:24:26] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.16s (1-time)
+[13:24:37] [cuDSS] adj cache=9.45s up=0.72s fact=10.38s solve=0.08s total=22.18s rel_res=3.6e-10
+[13:24:41]   [ 15] J=0.208653 u_ratio=0.5432  WORSE after 20 flips -> revert to iter 14, k=10
+[13:25:14] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.18s (1-time)
+[13:25:25] [cuDSS] fwd cache=9.47s up=0.72s fact=10.38s solve=0.08s total=22.23s rel_res=3.7e-11
+[13:26:01] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.10s (1-time)
+[13:26:12] [cuDSS] adj cache=9.39s up=0.73s fact=10.38s solve=0.08s total=22.13s rel_res=3.8e-10
+[13:26:15]   [ 16] J=0.149140 u_ratio=0.6138  WORSE after 10 flips -> revert to iter 14, k=5
+[13:26:48] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.15s (1-time)
+[13:27:00] [cuDSS] fwd cache=9.44s up=0.72s fact=10.38s solve=0.08s total=22.21s rel_res=3.9e-11
+[13:27:35] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.15s (1-time)
+[13:27:47] [cuDSS] adj cache=9.44s up=0.72s fact=10.38s solve=0.08s total=22.16s rel_res=4.1e-10
+[13:27:50]   [ 17] J=0.103279 u_ratio=0.6786  WORSE after 4 flips -> revert to iter 14, k=2
+[13:28:23] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.25s (1-time)
+[13:28:35] [cuDSS] fwd cache=9.55s up=0.72s fact=10.38s solve=0.08s total=22.32s rel_res=3.7e-11
+[13:29:10] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.17s (1-time)
+[13:29:22] [cuDSS] adj cache=9.47s up=0.72s fact=10.38s solve=0.08s total=22.20s rel_res=4.7e-10
+[13:29:25]   [ 18] J=0.052139 u_ratio=0.7717  WORSE after 2 flips -> revert to iter 14, k=2
+[13:29:58] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.25s (1-time)
+[13:30:10] [cuDSS] fwd cache=9.54s up=0.72s fact=10.37s solve=0.08s total=22.29s rel_res=3.6e-11
+[13:30:45] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.05s (1-time)
+[13:30:57] [cuDSS] adj cache=9.34s up=0.73s fact=10.38s solve=0.08s total=22.08s rel_res=4.7e-10
+[13:31:00]   [ 19] J=0.052139 u_ratio=0.7717  WORSE after 2 flips -> revert to iter 14, k=2

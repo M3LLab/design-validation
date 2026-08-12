@@ -1,0 +1,28 @@
+[02:33:24] === logging to /home/magical/workspace/design-validation/output_coarsetest/run.log  (2026-08-06 02:33:24) ===
+[02:33:24] === validation: f*=2.0  refinement=44  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[02:33:24] --- tiling generated microstructures into the triangle ---
+[02:33:24]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[02:33:25]   triangle structure -> /home/magical/workspace/design-validation/output_coarsetest/cloak_structure_triangle.png
+[02:33:25] --- meshing + reference (defect-free) solve ---
+
+[02:33:49]   mesh: 751100 nodes, 342522 cells (301968 of 644490 elements removed, 46.9%)
+[02:33:49]   solver: {'custom_solver': <function cudss_solver at 0x7f04c01bbb60>, 'cudss': {'hybrid_memory': False, 'verbose': True}, 'linear': True}
+
+[02:34:01] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.22s (1-time)
+[02:34:01] [cuDSS] fwd cache=1.41s up=0.08s fact=0.49s solve=0.02s total=2.15s rel_res=5.4e-13
+[02:34:02]   reference mesh: 140194 nodes @ refinement=10 (vs 1290147 on the full cloak mesh — 89% fewer)
+[02:34:02] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[02:34:02]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[02:34:02]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[02:34:26] [cuDSS] fwd: planned n=3,004,400 nnz=130,239,332 plan=4.20s (1-time)
+[02:34:27] [cuDSS] fwd cache=4.38s up=0.43s fact=0.54s solve=0.02s total=6.10s rel_res=2.8e-11
+[02:34:28] 
+================  VALIDATION RESULT  ================
+[02:34:28]   f* = 2.0   refinement = 44   nodes = 751100
+[02:34:28]   voids = remove [holes (traction-free)]
+[02:34:28]   u_ratio = 0.7618   (1.0 = perfect cloak)
+[02:34:28]   max|u|/p95 = 4.33  (large + growing with refinement => non-PD / aliasing)
+[02:34:28]   wall = 63.1s
+[02:34:28] ====================================================
+
+[02:34:28]   result CSV -> /home/magical/workspace/design-validation/output_coarsetest/validation_result.csv

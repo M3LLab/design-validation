@@ -87,7 +87,7 @@ def petsc_solve(A, b, ksp_type, pc_type):
     if ksp_type == 'tfqmr':
         ksp.pc.setFactorSolverType('mumps')
 
-    # [design_validation patch] Route direct factorisations through MUMPS when it
+    # [cloak patch] Route direct factorisations through MUMPS when it
     # is available: nested-dissection ordering gives far lower fill (memory) than
     # PETSc's native LU on the large 2-D cloak meshes. Falls back silently to the
     # native solver if this PETSc was built without MUMPS.
@@ -535,7 +535,7 @@ def solver(problem, solver_options={}):
     rel_tol = solver_options['rel_tol'] if 'rel_tol' in solver_options else 1e-8
     tol = solver_options['tol'] if 'tol' in solver_options else 1e-6
 
-    # [design_validation patch] Assemble the Jacobian only when it will actually be
+    # [cloak patch] Assemble the Jacobian only when it will actually be
     # USED. The stock loop called get_A() again immediately after every update just
     # to run the convergence check, then discarded that matrix. get_A() is the
     # expensive half of an iteration (scipy CSR build + PETSc createAIJ + the

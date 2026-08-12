@@ -1,0 +1,28 @@
+[11:05:36] === logging to /home/magical/workspace/design-validation/output_cloak_cudss_finetuned/run.log  (2026-08-07 11:05:36) ===
+[11:05:36] === validation: f*=2.0  refinement=44  voids=remove [holes (traction-free)]  ele=TRI6  builder=uniform_cloak ===
+[11:05:36] --- tiling generated microstructures into the triangle ---
+[11:05:36]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[11:05:36]   triangle structure -> /home/magical/workspace/design-validation/output_cloak_cudss_finetuned/cloak_structure_triangle.png
+[11:05:36] --- meshing + reference (defect-free) solve ---
+
+[11:06:08]   mesh: 1001714 nodes, 466546 cells (335161 of 801707 elements removed, 41.8%)
+[11:06:08]   solver: {'custom_solver': <function cudss_solver at 0x774cc4298040>, 'cudss': {'hybrid_memory': False, 'verbose': True, 'exclusive_gpu': False}, 'linear': True}
+
+[11:06:29] [cuDSS] fwd: planned n=1,313,072 nnz=60,032,548 plan=2.41s (1-time)
+[11:06:30] [cuDSS] fwd cache=2.83s up=0.20s fact=1.37s solve=0.04s total=4.78s rel_res=2.1e-12
+[11:06:31]   reference mesh: 328268 nodes @ refinement=10 (vs 1605608 on the full cloak mesh — 80% fewer)
+[11:06:31] --- solid-only cloak solve (pores meshed as traction-free holes) ---
+[11:06:31]   cloak solid = cement: E=3e+10 Pa  nu=0.2  rho=2300 kg/m^3 (C11=3.333e+10)
+[11:06:31]   background  = soil  : E=3.6e+08 Pa  nu=0.25  rho=1600 kg/m^3 (C11=4.32e+08)
+[11:07:03] [cuDSS] fwd: planned n=4,006,856 nnz=175,979,332 plan=6.19s (1-time)
+[11:07:05] [cuDSS] fwd cache=6.42s up=0.57s fact=1.71s solve=0.03s total=9.71s rel_res=4.4e-11
+[11:07:06] 
+================  VALIDATION RESULT  ================
+[11:07:06]   f* = 2.0   refinement = 44   nodes = 1001714
+[11:07:06]   voids = remove [holes (traction-free)]
+[11:07:06]   u_ratio = 0.7433   (1.0 = perfect cloak)
+[11:07:06]   max|u|/p95 = 2.81  (large + growing with refinement => non-PD / aliasing)
+[11:07:06]   wall = 90.0s
+[11:07:06] ====================================================
+
+[11:07:06]   result CSV -> /home/magical/workspace/design-validation/output_cloak_cudss_finetuned/validation_result.csv

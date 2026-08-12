@@ -1,0 +1,111 @@
+[11:41:44] === logging to /home/magical/workspace/design-validation/output_opt_f2_finetuned/optimize.log  (2026-08-07 11:41:44) ===
+[11:41:44] === pixel topology optimisation  f*=2.0  rf=44 (1.01 el/px)  ele=TRI6 builder=uniform_cloak ===
+[11:41:44]   void_ratio=1e-06  simp_p=1.0  filter_r=0.0px  movelimit=0.15  max_iters=60
+[11:41:44]   tiled 100/100 cloak cells  (grid 20x15, cell 50x50)
+[11:41:44]   canvas 750x1000 = 750,000 px  (cells 20x15 of 50x50)
+
+[11:46:56]   mesh: 1,215,945 nodes, 606,966 cells, 4,863,780 DOF   (312s)
+
+[11:47:08] [cuDSS] fwd: planned n=560,776 nnz=25,605,172 plan=1.20s (1-time)
+[11:47:08] [cuDSS] fwd cache=1.38s up=0.08s fact=0.49s solve=0.02s total=2.13s rel_res=4.7e-13
+[11:47:09]   reference: 140,194 nodes @ rf=10, 179 eval points, mean|u_ref| = 3.8414e-11
+[11:47:17]   design pixels: 248,193 in cloak, 3,977 frozen gates, 244,216 free
+[11:47:51] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.28s (1-time)
+[11:48:02] [cuDSS] fwd cache=9.57s up=0.72s fact=10.14s solve=0.08s total=22.07s rel_res=3.4e-11
+[11:48:39] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.06s (1-time)
+[11:48:51] [cuDSS] adj cache=9.35s up=0.72s fact=10.07s solve=0.08s total=21.78s rel_res=3.7e-10
+[11:48:56]   [  1] J=0.066518  u_ratio=0.7421  vol=0.5301  k=2000  100s  24.5GB
+[11:49:29] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[11:49:40] [cuDSS] fwd cache=9.42s up=0.72s fact=10.13s solve=0.08s total=21.91s rel_res=2.9e-11
+[11:50:15] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.01s (1-time)
+[11:50:27] [cuDSS] adj cache=9.30s up=0.72s fact=10.14s solve=0.08s total=21.80s rel_res=3.0e-10
+[11:50:30]   [  2] J=0.525830 u_ratio=0.2749  WORSE after 2000 flips -> revert to iter 1, k=1000
+[11:51:03] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.03s (1-time)
+[11:51:14] [cuDSS] fwd cache=9.32s up=0.72s fact=10.23s solve=0.08s total=21.90s rel_res=2.9e-11
+[11:51:49] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[11:52:01] [cuDSS] adj cache=9.41s up=0.72s fact=10.23s solve=0.08s total=21.99s rel_res=3.5e-10
+[11:52:04]   [  3] J=0.362105 u_ratio=0.3982  WORSE after 1000 flips -> revert to iter 1, k=500
+[11:52:37] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.06s (1-time)
+[11:52:48] [cuDSS] fwd cache=9.35s up=0.72s fact=10.29s solve=0.08s total=22.02s rel_res=3.1e-11
+[11:53:23] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[11:53:35] [cuDSS] adj cache=9.38s up=0.72s fact=10.29s solve=0.08s total=22.02s rel_res=3.6e-10
+[11:53:38]   [  4] J=0.143505 u_ratio=0.6212  WORSE after 500 flips -> revert to iter 1, k=250
+[11:54:10] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[11:54:22] [cuDSS] fwd cache=9.37s up=0.72s fact=10.30s solve=0.08s total=22.03s rel_res=3.3e-11
+[11:54:57] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.13s (1-time)
+[11:55:09] [cuDSS] adj cache=9.42s up=0.72s fact=10.30s solve=0.08s total=22.07s rel_res=3.8e-10
+[11:55:12]   [  5] J=0.019820  u_ratio=0.8592  vol=0.5301  k=376  94s  26.2GB
+[11:55:45] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.01s (1-time)
+[11:55:56] [cuDSS] fwd cache=9.30s up=0.72s fact=10.30s solve=0.08s total=21.96s rel_res=4.1e-11
+[11:56:31] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[11:56:43] [cuDSS] adj cache=9.42s up=0.72s fact=10.31s solve=0.08s total=22.07s rel_res=6.0e-10
+[11:56:46]   [  6] J=0.068574 u_ratio=0.7381  WORSE after 376 flips -> revert to iter 5, k=188
+[11:57:18] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.11s (1-time)
+[11:57:30] [cuDSS] fwd cache=9.40s up=0.72s fact=10.37s solve=0.08s total=22.14s rel_res=3.6e-11
+[11:58:05] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[11:58:17] [cuDSS] adj cache=9.42s up=0.72s fact=10.36s solve=0.08s total=22.12s rel_res=3.8e-10
+[11:58:20]   [  7] J=0.059305 u_ratio=0.7565  WORSE after 188 flips -> revert to iter 5, k=94
+[11:58:53] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.14s (1-time)
+[11:59:04] [cuDSS] fwd cache=9.43s up=0.72s fact=10.37s solve=0.08s total=22.17s rel_res=3.6e-11
+[11:59:40] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[11:59:51] [cuDSS] adj cache=9.38s up=0.72s fact=10.37s solve=0.08s total=22.11s rel_res=4.0e-10
+[11:59:54]   [  8] J=0.074533 u_ratio=0.7270  WORSE after 94 flips -> revert to iter 5, k=47
+[12:00:27] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.05s (1-time)
+[12:00:39] [cuDSS] fwd cache=9.35s up=0.72s fact=10.37s solve=0.08s total=22.09s rel_res=3.5e-11
+[12:01:14] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.17s (1-time)
+[12:01:26] [cuDSS] adj cache=9.46s up=0.72s fact=10.37s solve=0.08s total=22.19s rel_res=4.0e-10
+[12:01:29]   [  9] J=0.068769 u_ratio=0.7378  WORSE after 46 flips -> revert to iter 5, k=23
+[12:02:01] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.02s (1-time)
+[12:02:13] [cuDSS] fwd cache=9.31s up=0.72s fact=10.37s solve=0.08s total=22.05s rel_res=3.5e-11
+[12:02:48] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[12:03:00] [cuDSS] adj cache=9.38s up=0.72s fact=10.37s solve=0.08s total=22.11s rel_res=4.1e-10
+[12:03:03]   [ 10] J=0.071357 u_ratio=0.7329  WORSE after 22 flips -> revert to iter 5, k=11
+[12:03:36] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.16s (1-time)
+[12:03:47] [cuDSS] fwd cache=9.45s up=0.72s fact=10.36s solve=0.08s total=22.19s rel_res=3.5e-11
+[12:04:23] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.15s (1-time)
+[12:04:34] [cuDSS] adj cache=9.44s up=0.72s fact=10.37s solve=0.08s total=22.17s rel_res=3.9e-10
+[12:04:38]   [ 11] J=0.016517  u_ratio=0.8715  vol=0.5301  k=17  95s  26.3GB
+[12:05:10] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.13s (1-time)
+[12:05:22] [cuDSS] fwd cache=9.42s up=0.72s fact=10.37s solve=0.08s total=22.17s rel_res=3.5e-11
+[12:05:57] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.09s (1-time)
+[12:06:09] [cuDSS] adj cache=9.38s up=0.72s fact=10.37s solve=0.08s total=22.11s rel_res=4.0e-10
+[12:06:12]   [ 12] J=0.018122 u_ratio=0.8654  WORSE after 16 flips -> revert to iter 11, k=8
+[12:06:44] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.05s (1-time)
+[12:06:56] [cuDSS] fwd cache=9.34s up=0.72s fact=10.38s solve=0.08s total=22.08s rel_res=3.5e-11
+[12:07:31] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=8.99s (1-time)
+[12:07:43] [cuDSS] adj cache=9.28s up=0.72s fact=10.38s solve=0.08s total=22.01s rel_res=4.0e-10
+[12:07:46]   [ 13] J=0.017910 u_ratio=0.8662  WORSE after 8 flips -> revert to iter 11, k=4
+[12:08:18] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.11s (1-time)
+[12:08:30] [cuDSS] fwd cache=9.40s up=0.72s fact=10.37s solve=0.08s total=22.16s rel_res=3.5e-11
+[12:09:05] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.05s (1-time)
+[12:09:17] [cuDSS] adj cache=9.34s up=0.72s fact=10.38s solve=0.08s total=22.08s rel_res=4.0e-10
+[12:09:20]   [ 14] J=0.017643 u_ratio=0.8672  WORSE after 4 flips -> revert to iter 11, k=2
+[12:09:53] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.04s (1-time)
+[12:10:04] [cuDSS] fwd cache=9.33s up=0.72s fact=10.38s solve=0.08s total=22.08s rel_res=3.5e-11
+[12:10:40] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.15s (1-time)
+[12:10:52] [cuDSS] adj cache=9.44s up=0.72s fact=10.39s solve=0.08s total=22.21s rel_res=4.0e-10
+[12:10:55]   [ 15] J=0.017610 u_ratio=0.8673  WORSE after 2 flips -> revert to iter 11, k=2
+[12:11:28] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.33s (1-time)
+[12:11:39] [cuDSS] fwd cache=9.62s up=0.72s fact=10.40s solve=0.08s total=22.39s rel_res=3.5e-11
+[12:12:15] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[12:12:26] [cuDSS] adj cache=9.41s up=0.72s fact=10.41s solve=0.08s total=22.18s rel_res=4.0e-10
+[12:12:29]   [ 16] J=0.017610 u_ratio=0.8673  WORSE after 2 flips -> revert to iter 11, k=2
+[12:13:02] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.13s (1-time)
+[12:13:14] [cuDSS] fwd cache=9.42s up=0.72s fact=10.41s solve=0.08s total=22.20s rel_res=3.5e-11
+[12:13:49] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.08s (1-time)
+[12:14:00] [cuDSS] adj cache=9.37s up=0.72s fact=10.45s solve=0.08s total=22.17s rel_res=4.0e-10
+[12:14:04]   [ 17] J=0.017610 u_ratio=0.8673  WORSE after 2 flips -> revert to iter 11, k=2
+[12:14:36] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.17s (1-time)
+[12:14:48] [cuDSS] fwd cache=9.47s up=0.72s fact=10.46s solve=0.08s total=22.31s rel_res=3.5e-11
+[12:15:23] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.12s (1-time)
+[12:15:35] [cuDSS] adj cache=9.41s up=0.72s fact=10.45s solve=0.08s total=22.22s rel_res=4.0e-10
+[12:15:38]   [ 18] J=0.017610 u_ratio=0.8673  WORSE after 2 flips -> revert to iter 11, k=2
+[12:16:11] [cuDSS] fwd: planned n=4,863,780 nnz=223,425,204 plan=9.13s (1-time)
+[12:16:22] [cuDSS] fwd cache=9.42s up=0.72s fact=10.41s solve=0.08s total=22.20s rel_res=3.5e-11
+[12:16:58] [cuDSS] adj: planned n=4,863,780 nnz=223,425,204 plan=9.19s (1-time)
+[12:17:10] [cuDSS] adj cache=9.49s up=0.72s fact=10.40s solve=0.08s total=22.26s rel_res=3.9e-10
+[12:17:13]   [ 19] J=0.017610 u_ratio=0.8673  WORSE after 2 flips -> revert to iter 11, k=2
+[12:17:13]   stopping: 8 consecutive rejections at k=2
+[12:17:13] 
+=== best u_ratio = 0.8715 at iter 11 (weak-void surrogate; validate on the remove path) ===
+[12:17:13]   per-cell designs -> /home/magical/workspace/design-validation/output_opt_f2_finetuned/cell_designs_optimized

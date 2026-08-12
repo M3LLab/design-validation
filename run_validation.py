@@ -104,7 +104,25 @@ def _make_solver_opts(vc):
     no MUMPS build needed). 'petsc' uses a MUMPS-enabled PETSc (vendored jax_fem
     routes lu -> MUMPS when available) — far less memory on large meshes."""
     which = str(vc.get("solver", "umfpack")).lower()
-    if which == "petsc":
+    if which == "cudss":
+        # GPU direct solve (nvmath DirectSolver -> cuDSS), factor held in VRAM.
+        # Measured on an RTX A6000 (48 GB): 2.55M DOF factorised in 3.3 s at
+        # rel_res 3e-12, versus ~180 s for the same mesh under umfpack. The
+        # factor is no longer the cost centre — gmsh and the JAX-CPU assembly
+        # are. Set cudss_hybrid_memory to spill the factor to pinned host memory
+        # (~1.5x larger problems, 1.5-2x slower solve).
+        from cudss_solver import cudss_solver
+        opts = {
+            "custom_solver": cudss_solver,
+            "cudss": {
+                "hybrid_memory": bool(vc.get("cudss_hybrid_memory", False)),
+                "verbose": bool(vc.get("cudss_verbose", True)),
+                # Hold at most one factor in VRAM (needed when a forward and an
+                # adjoint factor cannot coexist — see cudss_solver).
+                "exclusive_gpu": bool(vc.get("cudss_exclusive_gpu", False)),
+            },
+        }
+    elif which == "petsc":
         try:
             from petsc4py import PETSc
             PETSc.Options().setValue("mat_mumps_icntl_4", "2")   # MUMPS progress
