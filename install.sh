@@ -97,7 +97,16 @@ if [ "${USE_MUMPS:-1}" = "1" ]; then
     uv run --python .venv python check_petsc64.py
 fi
 
-# ── 6. smoke test: imports resolve ───────────────────────────────────
+# ── 6. vendor/ freshness ─────────────────────────────────────────────
+# vendor/{rayleigh_cloak, jax_fem/solver.py, cudss_solver.py} are copies whose
+# home is the nn-cloaking repo. In a standalone clone there is no parent and
+# this is a no-op; checked out alongside (or inside) nn-cloaking it fails the
+# install when the copies have drifted — which is exactly how the two forked
+# silently before. Reconcile upstream, then: python tools/sync_vendor.py
+echo "== vendor/ freshness check =="
+python3 tools/sync_vendor.py --check
+
+# ── 7. smoke test: imports resolve ───────────────────────────────────
 echo "== import smoke test =="
 uv run --python .venv python - <<'PY'
 import sys, pathlib
