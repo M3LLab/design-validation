@@ -1,0 +1,50 @@
+# Level-set optimisation of the cloak microstructure at the NATIVE 20x15 grid.
+#
+# Same optimiser and same knobs as levelset_14x10_v5.yaml — winsorised gradient,
+# binary moves, 0.60 px steps — with the regrid removed. v5 downscaled the
+# 20x15 / 50 px warm start onto a 14x10 / 75 px decomposition; measured after
+# the fact, that regrid left only 24 of the 74 cells the cloak touches whole and
+# put 48.2% of the cloak area into cells clipped by the triangle edge, against
+# 33.5% at the source grid. Here grid == the source decomposition exactly, so
+# load_warm_canvas takes the no-regrid path and nothing is requantised.
+#
+# The warm start is the design v5 also started from: 20x15, 50 px cells,
+# 750x1000, which validates at 0.8481 on the void-REMOVED path (0.8715 ersatz).
+
+fem_config:  configs/fem_base.yaml
+init_canvas: output_opt_f2_finetuned/best_design.npz
+output_dir:  output_levelset_20x15_canonrig
+
+grid:
+  n_x:     20
+  n_y:     15
+  cell_px: 50        # == the source decomposition: no regrid, no requantisation
+
+f_star: 2.0
+solver: cudss
+cudss_exclusive_gpu: true    # forward and adjoint factors cannot coexist at this DOF
+
+builder:                   uniform_cloak
+refinement_factor:         44
+refinement_factor_surface: 6
+refinement_factor_outside: 1.0
+
+void_ratio: 1.0e-6   # NOT 1e-4 — at 1e-4 the surrogate diverges from the truth
+simp_p:     1.0
+filter_radius_px: 0.0
+freeze_gates:     false
+
+optimizer: levelset
+
+# v5 settings, unchanged.
+phi_subgrid:           1
+ls_binary_moves:       true
+ls_flips_per_iter:     100
+ls_dt_px:              0.60
+ls_dt_min_px:          0.005
+ls_velocity_clip_pct:  99.0     # winsorise |g| at p99 inside the band before ranking
+ls_velocity_filter_sub: 3.0
+ls_extend_band_sub:     1.0
+ls_renormalize:        false
+binary_check_every:    5
+max_iters:             40

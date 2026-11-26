@@ -1,0 +1,24 @@
+# Remove-path validation of the 14x10 pixel-optimised design.
+#
+# `mesh_voids: remove` cuts every pore out of the mesh as a genuine traction-free
+# hole, which is the physically correct model and the one every quotable number
+# in this repo was measured with (diffusion-2m 0.7550, its pixel-optimised
+# descendant 0.8040, the finetuned one 0.8340). The optimiser runs on the
+# differentiable `weak` path instead; this is the check that the two agree.
+#
+# Mesh knobs are those of the runs above so the numbers are comparable.
+
+fem_config:   configs/fem_base_14x10.yaml     # 14x10 grid for the per-cell tiling
+params:       output_pixel_14x10/params_14x10.npz
+cell_designs: output_pixel_14x10/cell_designs_optimized
+
+f_star:       2.0
+mesh_voids:   remove
+output_dir:   output_val_pixel_14x10
+
+builder:      uniform_cloak
+solver:       cudss
+
+refinement_factor: 44        # 1 element per 1.33 mm; matches the 0.7550/0.8340 runs
+refinement_factor_surface: 6
+refinement_factor_outside: 1.0

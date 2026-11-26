@@ -77,6 +77,8 @@ from rayleigh_cloak.solver import _create_geometry
 from jax_fem.solver import ad_wrapper
 from jax_fem.mma import MMA
 
+import levelset as ls
+
 import logging
 logging.getLogger("jax_fem").setLevel(logging.WARNING)
 
@@ -310,6 +312,94 @@ def gate_mask(H, W, cell_px, n_x, n_y, gate=(10, 15), width=5):
     return m
 
 
+# ── canvas resampling / warm start on an arbitrary cell grid ────────
+
+def resample_canvas(canvas, out_shape, threshold=0.5):
+    """Exact area-average resample of a binary canvas, then re-threshold.
+
+    Both canvases cover the SAME physical cloak bounding box, so this is a
+    change of pixel size, not of geometry: a feature keeps its metric width and
+    only its width *in pixels* changes. Area averaging (rather than nearest) is
+    what makes that true — it conserves the solid area of every source pixel, so
+    the volume fraction is preserved to the thresholding error instead of being
+    biased by which source pixel happens to sit under a target centre.
+
+    Implemented as ``Wy @ canvas @ Wx.T`` with 1-D overlap-weight matrices, which
+    is exact for any (even non-integer) ratio and costs one dense matmul.
+    """
+    H_in, W_in = canvas.shape
+    H_out, W_out = out_shape
+
+    def _weights(n_in, n_out):
+        # edges of the target bins measured in source-pixel units
+        e = np.linspace(0.0, n_in, n_out + 1)
+        lo, hi = e[:-1, None], e[1:, None]
+        src_lo = np.arange(n_in)[None, :]
+        src_hi = src_lo + 1.0
+        ov = np.clip(np.minimum(hi, src_hi) - np.maximum(lo, src_lo), 0.0, None)
+        return ov / ov.sum(axis=1, keepdims=True)
+
+    Wy, Wx = _weights(H_in, H_out), _weights(W_in, W_out)
+    frac = Wy @ canvas.astype(np.float64) @ Wx.T
+    return (frac > threshold).astype(np.uint8), frac
+
+
+def upsample_nearest(canvas, out_shape):
+    """Nearest-neighbour blow-up; used only to compare two pixel grids on ONE mesh."""
+    H_out, W_out = out_shape
+    ri = np.minimum((np.arange(H_out) * canvas.shape[0]) // H_out, canvas.shape[0] - 1)
+    ci = np.minimum((np.arange(W_out) * canvas.shape[1]) // W_out, canvas.shape[1] - 1)
+    return canvas[np.ix_(ri, ci)]
+
+
+def load_warm_canvas(vc, cfg, dp):
+    """Warm-start canvas on the *target* cell grid.
+
+    Two sources, both tied to the same cloak bbox:
+
+    ``init_canvas``  a ``best_design.npz`` written by a previous pixel run — the
+                     strongest available start, since it already contains that
+                     run's improvement (0.8340 validated for the finetuned one);
+    otherwise        tile ``cell_designs`` through ``rv.build_canvas``, i.e. the
+                     generated per-cell microstructures at their own grid.
+
+    If ``grid.n_x/n_y/cell_px`` ask for a different decomposition than the source
+    canvas has, the canvas is area-resampled onto it. The macro geometry is
+    untouched by that: only the design's pixel size changes.
+    """
+    grid = vc.get("grid") or {}
+    src_kind = "canvas"
+    if vc.get("init_canvas"):
+        npz = np.load(str((_HERE / vc["init_canvas"]).resolve()))
+        canvas = np.asarray(npz["canvas_binary"]).astype(np.uint8)
+        n_x_s, n_y_s = int(npz["n_x"]), int(npz["n_y"])
+        cell_px_s = int(npz["cell_px"])
+        _c, _d, bbox = rv._cloak_geometry(cfg, dp)
+        print(f"  warm start: {vc['init_canvas']}  "
+              f"(u_ratio {float(npz['u_ratio']):.4f} on its own weak-void model, "
+              f"iter {int(npz['iteration'])})")
+    else:
+        src_kind = "tiled"
+        canvas, (n_x_s, n_y_s), (cell_px_s, W_c), bbox, _, _ = rv.build_canvas(
+            (_HERE / vc["params"]).resolve(),
+            (_HERE / vc["cell_designs"]).resolve(), cfg, dp)
+        if cell_px_s != W_c:
+            raise ValueError(f"non-square source cells {cell_px_s}x{W_c}")
+
+    n_x = int(grid.get("n_x", n_x_s))
+    n_y = int(grid.get("n_y", n_y_s))
+    cell_px = int(grid.get("cell_px", cell_px_s))
+    src = canvas.copy()
+    tgt_shape = (n_y * cell_px, n_x * cell_px)
+    if tgt_shape != canvas.shape:
+        canvas, _ = resample_canvas(canvas, tgt_shape)
+        print(f"  regridded {src_kind} canvas {src.shape[0]}x{src.shape[1]} "
+              f"(cells {n_x_s}x{n_y_s} of {cell_px_s}px) -> "
+              f"{tgt_shape[0]}x{tgt_shape[1]} (cells {n_x}x{n_y} of {cell_px}px); "
+              f"volume fraction {src.mean():.4f} -> {canvas.mean():.4f}")
+    return canvas, src, (n_x, n_y), cell_px, bbox
+
+
 # ── main ────────────────────────────────────────────────────────────
 
 def main():
@@ -333,6 +423,26 @@ def main():
                          "parameterisations (no filter; filter+beta sweep), "
                          "reusing one mesh. Isolates whether a low u_ratio comes "
                          "from the weak-void model or from a too-soft projection.")
+    ap.add_argument("--warm-check", action="store_true",
+                    help="Evaluate the warm start BEFORE and AFTER the regrid on "
+                         "one shared mesh (the coarse canvas is blown back up to "
+                         "the source pixel grid, so the FEM discretisation is "
+                         "identical and the only difference is the design). "
+                         "Quantifies what the regrid cost.")
+    ap.add_argument("--ls-check", action="store_true",
+                    help="Level-set representation gate: binary -> phi -> area "
+                         "fraction round trip, then u_ratio for uniform "
+                         "sub-pixel boundary offsets. Answers (a) does the VOF "
+                         "rendering reproduce the design, (b) can the objective "
+                         "see motion finer than one pixel. Run before any "
+                         "level-set optimisation.")
+    ap.add_argument("--eval-canvases", nargs="+", default=None,
+                    help="Evaluate each .npy BINARY canvas on the ersatz path, "
+                         "reusing one mesh. Pair with tools/ersatz_vs_void.py on "
+                         "the same files to compare the two models on identical "
+                         "geometry — which a phi offset does NOT do, because "
+                         "thresholding either discards the offset or jumps a "
+                         "whole sub-cell.")
     ap.add_argument("--iters", type=int, default=None)
     args = ap.parse_args()
 
@@ -365,17 +475,23 @@ def main():
     geometry = _create_geometry(cfg, dp)
 
     print(f"=== pixel topology optimisation  f*={f_star}  rf={refinement} "
-          f"({1.330e-3/(0.05766/refinement):.2f} el/px)  ele={cfg.mesh.ele_type} "
-          f"builder={cfg.mesh.builder} ===")
+          f"ele={cfg.mesh.ele_type} builder={cfg.mesh.builder} ===")
     print(f"  void_ratio={void_ratio:g}  simp_p={simp_p}  filter_r={filt_r}px  "
           f"movelimit={move}  max_iters={max_iters}")
 
-    # starting canvas = the current best design (warm start, not from scratch)
-    canvas, (n_x, n_y), (H_c, W_c), cloak_bbox, _, _ = rv.build_canvas(
-        (_HERE / vc["params"]).resolve(), (_HERE / vc["cell_designs"]).resolve(),
-        cfg, dp)
+    # starting canvas = the current best design (warm start, not from scratch),
+    # regridded onto the requested cell decomposition if one is given.
+    canvas, canvas_src, (n_x, n_y), H_c, cloak_bbox = load_warm_canvas(vc, cfg, dp)
     H, W = canvas.shape
-    print(f"  canvas {H}x{W} = {H*W:,} px  (cells {n_x}x{n_y} of {H_c}x{W_c})")
+    pix_dx = (cloak_bbox[1] - cloak_bbox[0]) / W
+    pix_dy = (cloak_bbox[3] - cloak_bbox[2]) / H
+    print(f"  canvas {H}x{W} = {H*W:,} px  (cells {n_x}x{n_y} of {H_c}x{H_c})  "
+          f"pixel {pix_dx*1e3:.3f}x{pix_dy*1e3:.3f} mm")
+
+    from rayleigh_cloak.mesh import _resolve_mesh_sizes
+    _h_elem, h_in, _h_out, _h_surf = _resolve_mesh_sizes(cfg, dp)
+    print(f"  mesh h_in = {h_in*1e3:.3f} mm -> {pix_dx/h_in:.2f} x {pix_dy/h_in:.2f} "
+          f"elements per design pixel")
 
     t0 = time.time()
     full_mesh = rv.generate_mesh_full(cfg, dp, geometry)
@@ -410,7 +526,16 @@ def main():
     in_cl = np.asarray(problem._in_cloak_qp).ravel()
     design_mask = np.zeros(H * W, dtype=bool)
     design_mask[pix_idx[in_cl]] = True
-    gates = gate_mask(H, W, H_c, n_x, n_y).ravel() & design_mask
+    if bool(vc.get("freeze_gates", True)):
+        gates = gate_mask(H, W, H_c, n_x, n_y).ravel() & design_mask
+    else:
+        # The gate freeze exists to keep GENERATED cells load-compatible at their
+        # dataset positions (pixels 10-14 / 35-39 of a 50 px cell). After a
+        # regrid those positions no longer correspond to anything in the source
+        # design, and a directly-designed pixel field is not drawn from the
+        # catalog, so there is nothing to preserve — freezing them would only
+        # remove design freedom.
+        gates = np.zeros(H * W, dtype=bool)
     free = design_mask & ~gates
     print(f"  design pixels: {design_mask.sum():,} in cloak, "
           f"{gates.sum():,} frozen gates, {free.sum():,} free")
@@ -430,6 +555,33 @@ def main():
         return J_fn(to_physical(rho_vec, beta))
 
     val_and_grad = jax.value_and_grad(objective, has_aux=True)
+
+    # ── level-set parameterisation ──────────────────────────────────
+    # phi lives on a k-times finer sub-grid than the design pixels, so the
+    # contour can be placed more finely than one element can render it. The
+    # material still reaches the solver as one density per element, via the
+    # area fraction — that is the approximation --ls-check exists to measure.
+    ls_k = int(vc.get("phi_subgrid", 2))
+    # Band width in SUB-CELLS, converted to the design-pixel units phi is
+    # measured in. One sub-cell is the only value that round-trips exactly: the
+    # signed distance of a binary canvas is +-0.5 sub-cells at the boundary, so
+    # a one-sub-cell band maps those back to exactly 1 and 0 and leaves no
+    # partial cell anywhere until the contour actually moves. A band of one
+    # DESIGN pixel at k=2 instead leaves 75% of the design partially filled at
+    # zero displacement (measured), which is the grayness that costs 43% of
+    # u_ratio.
+    ls_w = float(vc.get("phi_band_sub", 1.0)) / ls_k
+    Hs, Ws = H * ls_k, W * ls_k
+    area_fraction = ls.make_area_fraction(H, W, ls_k, ls_w)
+    mask_full = jnp.array(design_mask)
+
+    def to_physical_ls(phi_flat):
+        return jnp.where(mask_full, area_fraction(phi_flat.reshape(Hs, Ws)), 1.0)
+
+    def objective_ls(phi_flat):
+        return J_fn(to_physical_ls(phi_flat))
+
+    val_and_grad_ls = jax.value_and_grad(objective_ls, has_aux=True)
 
     # ── void_ratio sweep: is the soft/hard-kill gap stiffness or structure? ──
     if args.void_sweep:
@@ -494,6 +646,110 @@ def main():
                   f"{100*np.mean((g>0.05)&(g<0.95)):5.2f}  {g.mean():.3f}", flush=True)
         return
 
+    # ── what did the regrid cost? ───────────────────────────────────
+    #
+    # The two canvases are compared on ONE mesh: the regridded (coarse-pixel)
+    # design is blown back up to the source pixel grid with nearest-neighbour,
+    # which reproduces its geometry exactly (every coarse pixel is a union of
+    # source pixels up to the grid ratio) without changing the discretisation.
+    # So any difference in u_ratio is the DESIGN change from resampling, not a
+    # mesh effect — which is the thing worth measuring before optimising on it.
+    if args.warm_check:
+        mask_j = jnp.array(design_mask)
+
+        def phys_raw(c):
+            r = jnp.array(np.asarray(c, dtype=np.float64).ravel())
+            return jnp.where(mask_j, jnp.where(gates_j, 1.0, r), 1.0)
+
+        back = upsample_nearest(canvas, canvas_src.shape)
+        print(f"\n  source canvas   {canvas_src.shape[0]}x{canvas_src.shape[1]}"
+              f"  vf={canvas_src.mean():.4f}")
+        print(f"  regridded->back {back.shape[0]}x{back.shape[1]}"
+              f"  vf={back.mean():.4f}  "
+              f"changed {np.mean(back != canvas_src):.2%} of pixels")
+        r_tgt = float(u_ratio_fn(phys_raw(canvas)))
+        print(f"  u_ratio on target grid/mesh = {r_tgt:.4f}  "
+              f"(this is what the optimisation starts from)", flush=True)
+        if canvas_src.shape != (H, W):
+            print("  NOTE: the source-grid comparison builds a SECOND problem on "
+                  "the same mesh; at ~4.9M DOF the two together are near the host "
+                  "RAM limit, so this is reported last and may be OOM-killed.")
+            prob_s = build_density_problem(cloak_mesh, cfg, dp, geometry,
+                                           canvas_src.shape, cloak_bbox,
+                                           void_ratio, simp_p)
+            fwd_s = ad_wrapper(prob_s, solver_opts, adj_opts)
+            ratio_s, _ = make_objective(fwd_s, idx_lo, idx_hi, wgt, ref_mean)
+            m_s = np.zeros(canvas_src.size, dtype=bool)
+            m_s[np.asarray(prob_s._pix_idx_qp).ravel()[
+                np.asarray(prob_s._in_cloak_qp).ravel()]] = True
+            m_sj = jnp.array(m_s)
+
+            def phys_src(c):
+                r = jnp.array(np.asarray(c, dtype=np.float64).ravel())
+                return jnp.where(m_sj, r, 1.0)
+
+            r_src = float(ratio_s(phys_src(canvas_src)))
+            r_back = float(ratio_s(phys_src(back)))
+            print(f"\n  u_ratio source grid   = {r_src:.4f}")
+            print(f"  u_ratio regridded     = {r_back:.4f}   "
+                  f"({r_back - r_src:+.4f} from the regrid)")
+        return
+
+    # ── level-set representation gate ───────────────────────────────
+    #
+    # Two questions, both fatal if answered wrongly, both cheap:
+    #   (a) does binary -> phi -> area fraction give back the design? If the
+    #       VOF rendering is not faithful, the optimiser starts from a design
+    #       that is not the one we measured, and every number after it is off
+    #       by that offset;
+    #   (b) can the objective SEE a sub-pixel boundary move? If u_ratio is flat
+    #       under a +-0.25 px uniform offset, then boundary motion finer than a
+    #       pixel is invisible to the physics and a level set buys nothing over
+    #       the flips it is replacing.
+    if args.ls_check:
+        r_bin = float(u_ratio_fn(to_physical(rho0_full, 1.0)))
+        phi0 = ls.signed_distance(canvas, ls_k)
+        r_vof = float(u_ratio_fn(to_physical_ls(jnp.array(phi0.ravel()))))
+        rho_v = np.asarray(to_physical_ls(jnp.array(phi0.ravel())))[design_mask]
+        print(f"\n  (a) round trip   binary   u_ratio = {r_bin:.4f}")
+        print(f"      phi -> area fraction  u_ratio = {r_vof:.4f}   "
+              f"({r_vof - r_bin:+.4f})")
+        print(f"      interface pixels (0.05<rho<0.95): "
+              f"{100*np.mean((rho_v > 0.05) & (rho_v < 0.95)):.2f}% of the design")
+        print(f"\n  (b) uniform boundary offset (dilate +, erode -)")
+        print(f"      {'offset px':>10} {'u_ratio':>9} {'vs phi0':>9} {'vol':>7}")
+        print(f"      {0.0:>10.2f} {r_vof:>9.4f} {0.0:>+9.4f} "
+              f"{np.asarray(to_physical_ls(jnp.array(phi0.ravel())))[design_mask].mean():>7.4f}")
+        offsets = [float(x) for x in
+                   str(vc.get("ls_check_offsets", "-0.5,-0.25,0.25,0.5")).split(",")]
+        ck_dir = out_dir / "ls_check"
+        ck_dir.mkdir(exist_ok=True)
+        for d in offsets:
+            pv = jnp.array((phi0 + d).ravel())
+            r = float(u_ratio_fn(to_physical_ls(pv)))
+            v = float(np.asarray(to_physical_ls(pv))[design_mask].mean())
+            print(f"      {d:>10.2f} {r:>9.4f} {r - r_vof:>+9.4f} {v:>7.4f}",
+                  flush=True)
+            # keep the thresholded canvas so the same perturbations can be run
+            # through the remove path later without recomputing anything
+            np.save(ck_dir / f"canvas_offset_{d:+.2f}.npy",
+                    ls.threshold(phi0 + d, H, W, ls_k))
+        print(f"\n  perturbed canvases -> {ck_dir} "
+              f"(for a remove-path correlation check)")
+        return
+
+    # ── ersatz numbers for a set of binary canvases ─────────────────
+    if args.eval_canvases:
+        mask_j = jnp.array(design_mask)
+        print(f"\n  {'canvas':<30} {'ersatz':>8} {'vf':>8}")
+        for path in args.eval_canvases:
+            c = np.load(path).astype(np.float64)
+            if c.shape != (H, W):
+                raise ValueError(f"{path}: {c.shape} != design grid {(H, W)}")
+            r = float(u_ratio_fn(jnp.where(mask_j, jnp.array(c.ravel()), 1.0)))
+            print(f"  {Path(path).name:<30} {r:>8.4f} {c.mean():>8.4f}", flush=True)
+        return
+
     # ── probe ───────────────────────────────────────────────────────
     if args.probe:
         t = time.time()
@@ -531,6 +787,18 @@ def main():
     #
     # Volume is held exactly constant by flipping equal numbers up and down, so
     # no volume constraint or Lagrange multiplier is needed.
+    if str(vc.get("optimizer", "flips")).lower() == "levelset":
+        run_levelset_optimizer(out_dir, canvas, design_mask, val_and_grad_ls,
+                               to_physical_ls, u_ratio_fn, to_physical, H, W,
+                               n_x, n_y, H_c, ls_k, max_iters, vc)
+        return
+
+    if str(vc.get("optimizer", "flips")).lower() == "adam":
+        run_adam_optimizer(out_dir, rho0_full, free, design_mask, val_and_grad,
+                           to_physical, H, W, n_x, n_y, H_c, max_iters,
+                           float(vc.get("lr", 0.02)), beta_sched)
+        return
+
     if str(vc.get("optimizer", "flips")).lower() == "flips":
         run_flip_optimizer(out_dir, rho0_full, free, design_mask, val_and_grad,
                            to_physical, H, W, n_x, n_y, H_c, max_iters,
@@ -611,6 +879,333 @@ def main():
     print(f"\n=== best u_ratio = {best['u_ratio']:.4f} at iter {best['iter']} "
           f"(soft/weak-void model) ===")
     save_design(out_dir, best, H, W, design_mask, n_x, n_y, H_c, final=True)
+    plot_history(out_dir, csv)
+
+
+def run_levelset_optimizer(out_dir, canvas, design_mask, val_and_grad, to_physical_ls,
+                           u_ratio_fn, to_physical_rho, H, W, n_x, n_y, cell_px,
+                           k, max_iters, vc):
+    """Move the cement/void boundary, instead of toggling pixels.
+
+    One iteration is one forward + one adjoint, exactly as the flip optimiser,
+    and the accept/reject architecture is the same (a real solve adjudicates,
+    a rejection reverts and halves the step) because that is what kept the flip
+    run honest. What changes is the move:
+
+      * the step is measured in PIXELS OF BOUNDARY MOTION (``dt``), not in
+        pixels toggled. ``dt = 0.25`` moves every stretch of interface by at
+        most a quarter of a pixel — a ~9% change in a 2.8 px ligament, where
+        the smallest flip was 36%. That is the whole point;
+      * the velocity is filtered (not the density), which correlates
+        neighbouring stretches of boundary and sets a minimum feature size
+        without ever misreporting the material;
+      * ``phi`` is re-distanced after every accepted step so ``dt`` keeps
+        meaning a distance.
+
+    The objective is evaluated on the area-fraction rendering, which has a
+    partially-filled cell at the interface. Every ``binary_check_every``
+    iterations the design is also thresholded and solved as a genuine binary
+    canvas: that is the number that will survive to the remove path, and if the
+    two drift apart the band is too wide. The saved best is always the binary
+    one.
+
+    Known limitation: no nucleation. A level set can thicken, thin, merge and
+    pinch ligaments, but cannot open a new hole in the middle of solid material
+    — nothing drives ``phi`` negative there. If the run flattens out with the
+    topology unchanged, the fix is a topological-derivative seeding step, not a
+    smaller ``dt``.
+    """
+    dt = float(vc.get("ls_dt_px", 0.25))
+    dt0 = dt
+    dt_min = float(vc.get("ls_dt_min_px", 0.02))
+    vfilt = ls.make_velocity_filter(float(vc.get("ls_velocity_filter_sub", 3.0)))
+    ext_band = float(vc.get("ls_extend_band_sub", 1.0)) / k
+    renorm = bool(vc.get("ls_renormalize", False))
+    # Percentile of |v| used to scale the step, over the design region. 100 is
+    # scale-by-max, which is what a level set is normally written with and which
+    # is WRONG when the velocity is spiky: the single largest pixel takes the
+    # whole dt budget and everything else moves by a rounding error. Measured on
+    # the first converged run: only 0.56% of the boundary had moved at all.
+    # Scaling by a high percentile and clipping to dt moves the whole boundary
+    # at a useful rate while still bounding the largest motion by dt.
+    v_pct = float(vc.get("ls_velocity_percentile", 100.0))
+    sub_mask = np.repeat(np.repeat(design_mask.reshape(H, W), k, 0), k, 1)
+    # Keep every iterate a real, binary geometry: rebuild phi as the signed
+    # distance of the current thresholded design each iteration, so the
+    # area-fraction rendering of it is EXACTLY binary (boundary cells sit at
+    # +-0.5 sub-cells, which the one-sub-cell band maps to exactly 1 and 0).
+    # One forward+adjoint then yields both the true objective and the velocity.
+    #
+    # This is the answer to what v1 and v2 measured. Sub-pixel motion is not
+    # available to this problem: the mesh renders geometry at ~1 element per
+    # design pixel so it cannot see it, the linear (Voigt) density model lets
+    # the optimiser fake it (v1 gained +0.062 while displacing the boundary by
+    # 0.001 mm), and applying it coherently displaces ~4,600 pixel-equivalents
+    # of material in one step when 2,000 pixel flips already hurt (v2, rejected
+    # immediately). What the level set still provides, and flips do not, is a
+    # move set of CONNECTED BOUNDARY SEGMENTS: the velocity is extended off the
+    # contour and cone-filtered, so neighbouring boundary moves together and
+    # ligaments thin or thicken as units instead of developing pixel speckle.
+    binary_moves = bool(vc.get("ls_binary_moves", False))
+    n_flip = int(vc.get("ls_flips_per_iter", 0))   # in DESIGN-pixel equivalents
+    n_flip0 = n_flip
+    v_clip_pct = float(vc.get("ls_velocity_clip_pct", 100.0))
+    bin_every = int(vc.get("binary_check_every", 10))
+
+    phi = ls.signed_distance(canvas, k)
+    Hs, Ws = phi.shape
+
+    def _redistance(sub_bin):
+        """signed distance of a SUB-GRID binary field, in design-pixel units"""
+        return ls.signed_distance(sub_bin.astype(np.uint8), 1) / float(k)
+
+    if binary_moves:
+        phi = _redistance(phi > 0.0)
+    best = {"u_ratio": -1.0}
+    csv = out_dir / "history.csv"
+    with open(csv, "w") as f:
+        f.write("iter,dt_px,J,u_ratio_vof,u_ratio_binary,vol,interface_frac,"
+                "accepted,wall_s,rss_gb\n")
+
+    prev_J, phi_accepted, g_accepted = None, phi.copy(), None
+    stalls = 0
+    for it in range(1, max_iters + 1):
+        t_it = time.time()
+        (Jv, ratio), g = val_and_grad(jnp.array(phi.ravel()))
+        Jv, ratio = float(Jv), float(ratio)
+        g = np.asarray(g).reshape(Hs, Ws)
+        if not np.isfinite(Jv) or not np.isfinite(g).all():
+            print(f"  [{it:3d}] non-finite objective/gradient — stopping")
+            break
+
+        accepted = True
+        if prev_J is not None and Jv > prev_J:
+            accepted = False
+            phi = phi_accepted.copy()
+            if n_flip:
+                n_flip = max(2, n_flip // 2)      # halve the MATERIAL budget
+            else:
+                dt = max(dt_min, dt * 0.5)
+            stalls += 1
+            print(f"  [{it:3d}] J={Jv:.6f} u_ratio={ratio:.4f}  WORSE -> revert, "
+                  f"dt={dt:.3f}px", flush=True)
+        else:
+            prev_J, phi_accepted, g_accepted = Jv, phi.copy(), g
+            if it > 1:
+                if n_flip:
+                    n_flip = min(n_flip0, int(n_flip * 1.5) + 1)
+                else:
+                    dt = min(dt0, dt * 1.5)
+            stalls = 0
+            # Checkpoint the CONTINUOUS iterate separately from the best binary
+            # one. They are not the same design and can be many iterations
+            # apart: the binary threshold does not move until the contour has
+            # crossed a sub-cell, so `best_phi` can sit at iteration 1 while the
+            # level set has converged at iteration 4. Without this the converged
+            # geometry is simply lost, and it is the thing worth interrogating.
+            np.save(out_dir / "phi_last.npy", phi_accepted)
+            with open(out_dir / "phi_last.txt", "w") as f:
+                f.write(f"iter {it}  u_ratio_vof {ratio:.6f}  J {Jv:.8f}\n")
+
+        rho_v = np.asarray(to_physical_ls(jnp.array(phi_accepted.ravel())))[design_mask]
+        vol = float(rho_v.mean())
+        # Deliberately a tight window: at 0.05/0.95 this read 0.000 while the
+        # objective was moving by 0.02, because a boundary pixel at rho = 0.98
+        # is already a real change to the physics. It is the diagnostic for the
+        # band widening, so it has to see the first sliver of it.
+        iface = float(np.mean((rho_v > 1e-3) & (rho_v < 1 - 1e-3)))
+
+        # The binary design is the artifact; check it periodically and on every
+        # new best, since the area-fraction objective is what is optimised but
+        # the thresholded canvas is what gets validated.
+        r_bin = float("nan")
+        if accepted and (it % bin_every == 0 or it == 1 or ratio > best["u_ratio"]):
+            cb = ls.threshold(phi_accepted, H, W, k)
+            r_bin = float(u_ratio_fn(to_physical_rho(
+                jnp.array(cb.astype(np.float64).ravel()), 1.0)))
+            if r_bin > best["u_ratio"]:
+                best = {"u_ratio": r_bin, "iter": it, "beta": 1.0,
+                        "rho_design": rho_v_full(to_physical_ls, phi_accepted),
+                        "rho_phys": cb.astype(np.float64).ravel()}
+                save_design(out_dir, best, H, W, design_mask, n_x, n_y, cell_px)
+                np.save(out_dir / "best_phi.npy", phi_accepted)
+                # Also the contour at SUB-grid resolution. Thresholding onto the
+                # design grid quantises the boundary back to whole pixels, which
+                # throws away exactly the sub-pixel refinement this
+                # parameterisation buys. The k-times finer canvas is a strictly
+                # better description of the same geometry and the remove-path
+                # mesher accepts a canvas of any resolution, so the design can
+                # be validated at its real precision by raising refinement.
+                np.save(out_dir / "best_canvas_sub.npy",
+                        (phi_accepted > 0.0).astype(np.uint8))
+
+        if accepted:
+            print(f"  [{it:3d}] J={Jv:.6f}  u_ratio(vof)={ratio:.4f}  "
+                  f"u_ratio(bin)={r_bin:.4f}  vol={vol:.4f}  iface={iface:.3f}  "
+                  f"dt={dt:.3f}px  {time.time()-t_it:.0f}s  {_rss_gb():.1f}GB",
+                  flush=True)
+        with open(csv, "a") as f:
+            f.write(f"{it},{dt:.4f},{Jv:.8f},{ratio:.6f},{r_bin:.6f},{vol:.4f},"
+                    f"{iface:.4f},{int(accepted)},{time.time()-t_it:.1f},"
+                    f"{_rss_gb():.2f}\n")
+
+        if stalls >= 6 or (not n_flip and dt <= dt_min) or (n_flip0 and n_flip <= 2):
+            print(f"  stopping: {stalls} consecutive rejections "
+                  f"(dt={dt:.3f}px, budget={n_flip} px-equivalents)")
+            break
+
+        # Descend on the ACCEPTED design's velocity: extend it off the band,
+        # smooth it (minimum feature size), normalise so the largest boundary
+        # motion this step is exactly dt pixels, then restore |grad phi| = 1
+        # without moving the contour.
+        # Winsorise the RAW gradient before extension. |v| max was measured at
+        # 6,500x its own p99, and with a spike that large the cone filter cannot
+        # dilute it: the top-ranked move is always one of ~100 pathological
+        # cells, and flipping just the top 2 of them cost 0.17 of u_ratio while
+        # flipping 67 (which included them) gained 0.02. Clipping restores the
+        # ranking to the broad, coherent part of the field, which is the part a
+        # first-order model can actually be trusted about.
+        gc = g_accepted
+        bandm = (np.abs(phi_accepted) <= 0.5 / k + 1e-9) & sub_mask
+        if v_clip_pct < 100.0 and bandm.any():
+            lim = np.percentile(np.abs(gc[bandm]), v_clip_pct)
+            if lim > 0:
+                gc = np.clip(gc, -lim, lim)
+        # Where does the raw sensitivity concentrate? Row 0 is the TOP of the
+        # cloak bounding box (the free surface side).
+        gb = np.abs(g_accepted) * bandm
+        r_, c_ = np.unravel_index(int(np.argmax(gb)), gb.shape)
+        print(f"       max|g| at row {r_}/{gb.shape[0]} (depth {100*r_/gb.shape[0]:.1f}% "
+              f"of bbox), col {c_}/{gb.shape[1]} ({100*c_/gb.shape[1]:.1f}% across); "
+              f"|g| max/p99 = {np.abs(g_accepted[bandm]).max()/max(np.percentile(np.abs(g_accepted[bandm]),99),1e-300):.0f}x",
+              flush=True)
+        v = ls.extend_velocity(gc, phi_accepted, ext_band)
+        v = np.asarray(vfilt(jnp.array(v)))
+        va = np.abs(v[sub_mask])
+        scale = np.percentile(va, v_pct) if v_pct < 100.0 else va.max()
+        if n_flip:
+            # Size the step by HOW MUCH MATERIAL IT MOVES, not by a distance.
+            # A boundary sub-cell sits at |phi| = 0.5/k, so it crosses when
+            # |step| > 0.5/k; choosing the scale from the M-th largest |v| among
+            # boundary cells makes exactly M of them flip. That puts the knob in
+            # the same units as the flip optimiser's `flips_per_iter`, which is
+            # the only step measure this problem has ever responded to sensibly:
+            # 232 flips gained +6.5%, 2,000 flips lost. A distance-based dt
+            # cannot express that — 0.05 px applied coherently along the whole
+            # 92k-pixel boundary moves ~4,600 pixel-equivalents at once.
+            cand = (np.abs(phi_accepted) <= 0.5 / k + 1e-9) & sub_mask
+            vcand = np.abs(v[cand])
+            M = min(int(n_flip * k * k), vcand.size)
+            if M < 1:
+                print("  stopping: no boundary candidates")
+                break
+            v_M = np.partition(vcand, -M)[-M]
+            scale = max(v_M * k * dt / 0.5, 1e-300)
+        if not scale > 0:
+            print("  stopping: zero velocity")
+            break
+        step = dt * np.clip(v / scale, -1.0, 1.0)
+        moving = float(np.mean(np.abs(step[sub_mask]) > 0.2 * dt))
+        print(f"       velocity |v| p50/p90/p99/max = "
+              f"{np.percentile(va,50):.2e}/{np.percentile(va,90):.2e}/"
+              f"{np.percentile(va,99):.2e}/{va.max():.2e}   "
+              f"{100*moving:.1f}% of the design steps >0.2*dt", flush=True)
+        phi = phi_accepted - step
+        if binary_moves:
+            # Snap to the geometry the step actually produced. Quantisation is
+            # WANTED here — it is what keeps the iterate realisable — and
+            # re-distancing restores |grad phi| = 1 for free.
+            flipped = int(np.sum((phi > 0) != (phi_accepted > 0)))
+            print(f"       {flipped:,} sub-cells flipped "
+                  f"({flipped/float(k*k):.0f} design-pixel equivalents)", flush=True)
+            phi = _redistance(phi > 0.0)
+        elif renorm:
+            phi = ls.renormalize(phi, k)
+
+    print(f"\n=== best BINARY u_ratio = {best['u_ratio']:.4f} at iter "
+          f"{best.get('iter')} (weak-void model; validate on the remove path) ===")
+    if best["u_ratio"] > 0:
+        save_design(out_dir, best, H, W, design_mask, n_x, n_y, cell_px, final=True)
+    plot_history(out_dir, csv)
+
+
+def rho_v_full(to_physical_ls, phi):
+    """Area-fraction density over the whole design grid (for the checkpoint)."""
+    return np.asarray(to_physical_ls(jnp.array(phi.ravel())))
+
+
+def run_adam_optimizer(out_dir, rho0_full, free, design_mask, val_and_grad,
+                       to_physical, H, W, n_x, n_y, cell_px, max_iters, lr,
+                       beta_sched):
+    """Adam on the continuous density, with tanh-projection beta continuation.
+
+    Kept as an alternative to the flips because a *continuous* step is the only
+    way to move a design that is not already binary, and because the flip
+    ranking is first-order in a single pixel while Adam accumulates curvature
+    across iterations. It is NOT the default: on a binary warm start the
+    relaxation has to pass through gray, and gray is physically catastrophic
+    here (measured: 8% gray costs 43% of u_ratio), which is what made MMA
+    diverge. Adam at a small learning rate stays much closer to the start than
+    MMA's move-limited step did, but the same barrier is there — watch the
+    ``gray`` column, and if u_ratio falls while gray rises, this is the wrong
+    optimiser for that start.
+
+    Every iterate is reported at its projected (physical) density, and the
+    saved best is thresholded to binary, so the number quoted is always for a
+    realisable design.
+    """
+    rho = np.asarray(rho0_full).copy()
+    free_j = np.where(free)[0]
+    m = np.zeros(len(free_j)); v = np.zeros(len(free_j))
+    b1, b2, eps = 0.9, 0.999, 1e-8
+    best = {"u_ratio": -1.0}
+    csv = out_dir / "history.csv"
+    with open(csv, "w") as f:
+        f.write("iter,beta,J,u_ratio,vol,gray,gnorm,wall_s,rss_gb\n")
+
+    def beta_at(it):
+        b = beta_sched[0][1]
+        for k, val in beta_sched:
+            if it >= k:
+                b = val
+        return float(b)
+
+    for it in range(1, max_iters + 1):
+        t_it = time.time()
+        beta = beta_at(it)
+        (Jv, ratio), g = val_and_grad(jnp.array(rho), beta)
+        Jv, ratio, g = float(Jv), float(ratio), np.asarray(g)
+        if not np.isfinite(Jv) or not np.isfinite(g).all():
+            print(f"  [{it:3d}] non-finite objective/gradient — stopping")
+            break
+        rp = np.asarray(to_physical(jnp.array(rho), beta))
+        vol = float(rp[free].mean())
+        gray = float(np.mean((rp[free] > 0.05) & (rp[free] < 0.95)))
+
+        if ratio > best["u_ratio"]:
+            best = {"u_ratio": ratio, "iter": it, "beta": beta,
+                    "rho_design": rho.copy(),
+                    "rho_phys": (rp > 0.5).astype(np.float64)}
+            save_design(out_dir, best, H, W, design_mask, n_x, n_y, cell_px)
+
+        gf = g[free_j]
+        print(f"  [{it:3d}] beta={beta:4.1f}  J={Jv:.6f}  u_ratio={ratio:.4f}  "
+              f"vol={vol:.4f}  gray={gray:.3f}  |g|={np.linalg.norm(gf):.2e}  "
+              f"{time.time()-t_it:.0f}s  {_rss_gb():.1f}GB", flush=True)
+        with open(csv, "a") as f:
+            f.write(f"{it},{beta},{Jv:.8f},{ratio:.6f},{vol:.4f},{gray:.4f},"
+                    f"{np.linalg.norm(gf):.4e},{time.time()-t_it:.1f},"
+                    f"{_rss_gb():.2f}\n")
+
+        m = b1 * m + (1 - b1) * gf
+        v = b2 * v + (1 - b2) * gf ** 2
+        step = lr * (m / (1 - b1 ** it)) / (np.sqrt(v / (1 - b2 ** it)) + eps)
+        rho[free_j] = np.clip(rho[free_j] - step, 0.0, 1.0)
+
+    print(f"\n=== best u_ratio = {best['u_ratio']:.4f} at iter {best['iter']} "
+          f"(weak-void surrogate; validate on the remove path) ===")
+    if best["u_ratio"] > 0:
+        save_design(out_dir, best, H, W, design_mask, n_x, n_y, cell_px, final=True)
     plot_history(out_dir, csv)
 
 
@@ -740,7 +1335,15 @@ def save_design(out_dir, best, H, W, design_mask, n_x, n_y, cell_px, final=False
 def plot_history(out_dir, csv):
     d = np.genfromtxt(csv, delimiter=",", names=True)
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
-    ax[0].plot(d["iter"], d["u_ratio"], "-", color="C2")
+    if "u_ratio" in d.dtype.names:
+        ax[0].plot(d["iter"], d["u_ratio"], "-", color="C2")
+    else:                                   # level set: the objective is the
+        ax[0].plot(d["iter"], d["u_ratio_vof"], "-", color="C2",
+                   label="area fraction")   # area-fraction rendering, but the
+        m = np.isfinite(d["u_ratio_binary"])  # binary one is the artifact
+        ax[0].plot(d["iter"][m], d["u_ratio_binary"][m], "o-", color="C0",
+                   ms=3, label="thresholded binary")
+        ax[0].legend(fontsize=8)
     ax[0].axhline(1.0, ls="--", c="gray", lw=.8)
     ax[0].set_xlabel("iteration"); ax[0].set_ylabel("u_ratio"); ax[0].grid(alpha=.3)
     ax[1].semilogy(d["iter"], np.maximum(d["J"], 1e-12), "-", color="C3")

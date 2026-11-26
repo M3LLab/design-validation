@@ -1,0 +1,67 @@
+# Pixel-level topology optimisation of the cloak on a 14x10 cell decomposition,
+# f* = 2.0.
+#
+# The point of this run: the design pipeline optimises per-cell HOMOGENISED
+# (C, rho), then realises those cells as microstructures, and the realisation
+# loses ~0.93 -> 0.75 in u_ratio. That gap is assembly, free-surface and
+# scattering physics that no per-cell homogenisation can represent, so no amount
+# of work on the generator closes it. Here the gradient comes from the
+# pixel-resolved forward solve itself, so there is no homogenisation step to be
+# wrong: the objective the optimiser descends IS (a differentiable model of) the
+# quantity that gets validated.
+#
+# Warm start: the best design we have, regridded. `output_opt_f2_finetuned`
+# validated at u_ratio 0.8340 on the remove path (its own weak-void model reads
+# 0.8673). Its canvas is 20x15 cells of 50 px; area-resampling it onto 14x10
+# cells of 50 px changes the pixel size 1.330 -> 1.900 mm in x, 1.333 -> 2.000 mm
+# in y, without moving the cloak geometry. `--warm-check` measures what that
+# costs before any optimisation happens.
+
+fem_config:  configs/fem_base.yaml
+init_canvas: output_opt_f2_finetuned/best_design.npz
+output_dir:  output_pixel_14x10
+
+grid:
+  n_x:     14
+  n_y:     10
+  cell_px: 75        # -> 1050 x 750 canvas: keeps the ~1.33 mm design pixel
+
+f_star: 2.0
+solver: cudss
+# One cuDSS factor resident at a time: forward and adjoint factors cannot
+# coexist in 46 GB at ~4.9M DOF. Costs a ~10 s re-plan per solve.
+cudss_exclusive_gpu: true
+
+# Mesh is held at EXACTLY the settings the 0.7550/0.8340 remove-path numbers
+# were measured with, so the new result is comparable to them. Note rf is tied
+# to physical resolution, not to the design grid: at 14x10 the design pixel is
+# 1.900 mm and h_in is 1.310 mm, i.e. ~1.45 elements per pixel (the 20x15 run
+# had 1.0), so the geometry is if anything better resolved than before.
+builder:                   uniform_cloak
+refinement_factor:         44
+refinement_factor_surface: 3
+refinement_factor_outside: 0.5
+
+# Ersatz void. Measured sweep against the remove-path truth (see optimize_f2.yaml):
+# 1e-6 reproduces the hard-kill answer to 0.09%, 1e-4 is 7 points low (the void is
+# still 3.3 MPa of real solid), and 1e-9 breaks the solve. Window is 1e-6..1e-8.
+void_ratio: 1.0e-6
+simp_p:     1.0
+
+# No filter: at these ligament widths blurring eats the load-bearing section and
+# beta cannot recover it (0.6897 -> 0.2517 at r=2, still 0.6336 at beta=64).
+filter_radius_px: 0.0
+
+# No gate freeze. The gates keep GENERATED cells load-compatible at their dataset
+# pixel positions; after the regrid those positions correspond to nothing, and a
+# directly-designed pixel field is not drawn from the catalog.
+freeze_gates: false
+
+optimizer:      flips
+flips_per_iter: 1000     # ~0.9% of the free pixels, same fraction as the 20x15 run
+max_iters:      60
+volume_fraction: 0       # hold the warm start's own volume fraction
+
+# Only used by `optimizer: adam`.
+lr: 0.02
+beta_schedule: [[1, 1], [40, 2], [70, 4], [90, 8], [105, 16]]

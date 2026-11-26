@@ -1,0 +1,101 @@
+# Level-set optimisation of the cloak microstructure, 14x10 cells, f* = 2.0.
+#
+# Same forward model as optimize_pixels_14x10.yaml — pixel-resolved FEM, ersatz
+# void at 1e-6, adjoint gradient — and the same warm start. What changes is the
+# design variable: instead of 250k independent binary pixels toggled one at a
+# time, the variable is a level-set field whose zero contour is the
+# cement/void boundary, and a step moves that contour by a fraction of a pixel.
+#
+# Why: the flip optimiser's smallest move is one whole pixel of a ~2.8 px
+# ligament (~36% of its cross-section), which is far outside the validity of
+# the first-order ranking that picks the move — hence the reject-revert-reject
+# stall at iterations 16-19 of the f2 run. `ls_dt_px` below is 50x smaller than
+# that smallest flip.
+
+fem_config:  configs/fem_base.yaml
+init_canvas: output_opt_f2_finetuned/best_design.npz
+output_dir:  output_levelset_v3
+
+grid:
+  n_x:     14
+  n_y:     10
+  cell_px: 75        # 1.267 x 1.333 mm design pixel; the 50 px variant loses
+                     # 0.11 of u_ratio to requantisation before optimising
+
+f_star: 2.0
+solver: cudss
+cudss_exclusive_gpu: true
+
+builder:                   uniform_cloak
+refinement_factor:         44
+refinement_factor_surface: 3
+refinement_factor_outside: 0.5
+
+void_ratio: 1.0e-6
+simp_p:     1.0
+filter_radius_px: 0.0     # density filter stays OFF; see ls_velocity_filter_sub
+freeze_gates:     false
+
+optimizer: levelset
+
+# phi lives on a 2x finer sub-grid than the design pixels, so the contour can be
+# placed to half a pixel. Material still reaches the solver as one density per
+# element, so this buys smoother gradients, not more physics.
+phi_subgrid:  2
+phi_band_sub: 1.0     # area-fraction transition width, in SUB-CELLS. One is the
+                      # only exact value: a binary canvas round-trips to itself
+                      # with no partial cells, so nothing is gray until the
+                      # contour actually moves.
+
+# Step limit, in design pixels of boundary motion. 0.05 px is ~1.2% of the
+# median 4.0 px ligament's width, against 25% for the smallest coherent move
+# the pixel representation can express (one sub-cell off every boundary) and
+# ~36% for a single pixel flip on a thin ligament.
+#
+# NOT justified by the --ls-check offset sweep: those offsets land exactly on
+# the EDT's tie (boundary sub-cells sit at phi = +-0.25 precisely), so they
+# flip a whole boundary layer rather than moving the contour a quarter pixel.
+# The -0.25 px "offset" removes 26.7% of all the cement in the cloak and
+# changes 15.35% of its pixels. Any conclusion about sub-pixel sensitivity
+# drawn from that sweep is invalid; pick offsets off the tie (0.1, 0.3, 0.7)
+# if the sweep is repeated.
+ls_dt_px:               0.05   # max boundary motion per step, in design pixels
+ls_dt_min_px:           0.005  # ~0.2% of a ligament; below this nothing moves
+ls_velocity_filter_sub: 3.0    # cone filter on dJ/dphi, in SUB-grid cells
+ls_extend_band_sub:     1.0    # extend the velocity off this band before filtering
+
+binary_check_every: 5   # extra forward solve on the thresholded design
+max_iters:          60
+
+# Gradient renormalisation is OFF: applied twice it took u_ratio 0.8751 -> 0.4369
+# with the thresholded design bit-identical, by manufacturing gray at boundary
+# cells (central differences vanish on the distance field's skeleton, the clip
+# then amplifies phi there by 5x). Needs an upwind gradient to be usable.
+# Without it |grad phi| drifts slowly instead; watch interface_frac in
+# history.csv, which is what that drift shows up as.
+ls_renormalize: false
+
+# ── v3: binary iterates, level-set MOVE SET, material-sized steps ────────────
+# v1: converged to +0.062 on the proxy having displaced the boundary by 0.001 mm
+#     (p99). The 4x-resolution threshold of its phi is bit-identical to the warm
+#     start, so the gain was the linear/Voigt density model being exploited at a
+#     few hyper-sensitive cells, not geometry. `max|v|` normalisation also meant
+#     only 0.56% of the boundary moved at all — |v| max is 6,500x its p99.
+# v2: scaling by p99 instead moved ~3.8% of the design and was rejected at once
+#     (0.8516 -> 0.8020). Coherent sub-pixel motion is not a small step here:
+#     0.05 px along a 92k-pixel boundary is ~4,600 pixel-equivalents of material,
+#     and 2,000 pixel flips already hurt.
+# v3: keep every iterate BINARY (phi re-distanced from the thresholded design
+#     each iteration, so its area-fraction rendering is exactly binary and one
+#     forward+adjoint gives both the true objective and the velocity), and size
+#     the step by how much MATERIAL it moves rather than by a distance. What the
+#     level set then contributes over the flip optimiser is the move set: the
+#     velocity is extended off the contour and cone-filtered, so a whole segment
+#     of boundary advances together and ligaments thin or thicken as units,
+#     instead of the isolated-pixel speckle that made flips a sharp, fragile
+#     optimum.
+ls_binary_moves:   true
+ls_flips_per_iter: 232     # design-pixel equivalents; the flip optimiser's own
+                           # best step was 232 flips (+6.5%), 2,000 lost
+ls_dt_px:          0.30    # must exceed 0.5/k = 0.25 or nothing can cross
+max_iters:         40
